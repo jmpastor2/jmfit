@@ -4,17 +4,22 @@ import { Link, useNavigate } from 'react-router-dom'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { Badge, SectionTitle, Skeleton } from '@/components/ui/primitives'
-import { useActiveProgram, useScans, useSets, useWorkouts } from '@/data/hooks'
+import { useToast } from '@/components/ui/Toast'
+import { useActiveProgram, useProgramActions, useScans, useSets, useWorkouts } from '@/data/hooks'
 import type { Program, WorkoutFull } from '@/data/rows'
-import { formatNumber, tonnage } from '@/domain/training'
+import { formatNumber, localDateKey, tonnage } from '@/domain/training'
 import type { Exercise, ZoneMinutes } from '@/domain/types'
 import { useExerciseLookup } from '@/features/exercise/lookup'
+import { newId } from '@/features/session/model'
 import { mesoWeek, useStartWorkout } from '@/features/session/useStartWorkout'
 import { useNow } from '@/lib/useNow'
 import { activityName } from './activities'
 import { dayKeyOf, lastSameDay } from './dayMatch'
 import { useOtherActivities } from './useActivities'
 import { nextProgramDay } from './rotation'
+import { FREE_WORKOUT, programFromRoutines, type Routine } from './routines'
+import { useOwnRoutines } from './useOwnRoutines'
+import { useSessionName } from './useSessionName'
 import {
   estimateMinutes,
   formatInt,
@@ -33,14 +38,16 @@ export function TrainPage() {
   const nav = useNavigate()
   const { program, isPending } = useActiveProgram()
   const start = useStartWorkout()
+  const { routines, own } = useOwnRoutines()
 
   return (
     <>
       <PageHeader large title="Entrenar" />
+      {own && <OwnRoutines routines={routines} />}
       {isPending ? (
         <Skeleton className="mb-5 h-48 w-full" />
       ) : program ? (
-        <ProgramDays program={program} />
+        <ProgramDays program={program} marksNext={!own} />
       ) : (
         <section className="card mb-5 p-4">
           <span className="spec">Programa</span>
@@ -61,7 +68,7 @@ export function TrainPage() {
         <Button
           variant="secondary"
           leading={<Dumbbell className="size-4" />}
-          onClick={() => void start({ name: 'Entreno libre' })}
+          onClick={() => void start({ name: FREE_WORKOUT })}
         >
           Entreno libre
         </Button>
@@ -126,17 +133,89 @@ function BandActivities() {
   )
 }
 
+/* ───────────── Own routines ───────────── */
+
+/** The split the person follows on their own, the next one first, ready to repeat. */
+function OwnRoutines({ routines }: { routines: readonly Routine[] }) {
+  const nav = useNavigate()
+  const { toast } = useToast()
+  const start = useStartWorkout()
+  const { activate } = useProgramActions()
+  const [busy, setBusy] = useState(false)
+
+  const keep = async () => {
+    const p = programFromRoutines(routines, localDateKey(new Date()), newId)
+    setBusy(true)
+    try {
+      await activate(p, { quiet: true })
+      toast(`«${p.name}» es tu programa activo`, 'success')
+      nav(`/programs/${p.id}`)
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'No se pudo guardar', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="mb-6">
+      <span className="spec text-gold">Tus entrenos</span>
+      <p className="mt-0.5 text-[13px] leading-snug text-muted">
+        Lo que repites por tu cuenta, con tus ejercicios. Primero lo que más tiempo lleva esperando.
+      </p>
+      <ul className="mt-2 divide-y divide-line border-y border-line">
+        {routines.map((r, i) => (
+          <li key={r.id} className="flex min-h-[64px] items-center gap-3 py-2.5">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span className="break-words font-display text-[18px] font-semibold uppercase leading-tight tracking-[0.04em]">
+                  {r.name}
+                </span>
+                {i === 0 && <Badge tone="brand">Toca</Badge>}
+              </div>
+              <div className="text-[12.5px] text-muted">
+                {r.slots.length} ejercicios · ≈&nbsp;{estimateMinutes(r.slots)}&nbsp;min
+              </div>
+              <div className="text-[12px] text-muted">
+                Último: {formatShortDate(r.last.startedAt)} · {r.times} veces en dos meses
+              </div>
+            </div>
+            <Button
+              variant={i === 0 ? 'primary' : 'soft'}
+              size="sm"
+              aria-label={`Empezar ${r.name}`}
+              onClick={() => void start({ name: r.name, plan: r.slots })}
+            >
+              Empezar
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {routines.length > 1 && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void keep()}
+          className="spec flex min-h-11 items-center text-gold disabled:opacity-50"
+        >
+          Guardarlos como mi programa
+        </button>
+      )}
+    </section>
+  )
+}
+
 /* ───────────── Program ───────────── */
 
-function ProgramDays({ program }: { program: Program }) {
+function ProgramDays({ program, marksNext }: { program: Program; marksNext: boolean }) {
   const workouts = useWorkouts().data
   const start = useStartWorkout()
   const now = useNow()
   const meso = mesoWeek(program, now, workouts)
   // The day Hoy proposes, marked here too so both screens agree.
   const nextId = useMemo(
-    () => (workouts ? nextProgramDay(program, workouts, now).day?.id : null),
-    [workouts, program, now],
+    () => (marksNext && workouts ? nextProgramDay(program, workouts, now).day?.id : null),
+    [marksNext, workouts, program, now],
   )
   // By day id, or by exercises when the day was re-created or the program changed.
   const lastByDay = useMemo(() => {
@@ -194,7 +273,7 @@ function ProgramDays({ program }: { program: Program }) {
                   </div>
                   <div className="text-[12.5px] text-muted">
                     {d.focus ? `${d.focus} · ` : ''}
-                    {d.slots.length} ejercicios · ≈ {estimateMinutes(d.slots)} min
+                    {d.slots.length} ejercicios · ≈&nbsp;{estimateMinutes(d.slots)}&nbsp;min
                   </div>
                   <div className="text-[12px] text-muted">
                     {last ? `Último: ${formatShortDate(last.startedAt)}` : 'Sin hacer todavía'}
@@ -230,6 +309,7 @@ function History() {
   const fallbackBw = useScans().data?.at(-1)?.peso ?? null
   const lookup = useExerciseLookup()
   const [limit, setLimit] = useState(PAGE)
+  const sessionName = useSessionName()
 
   const finished = useMemo(
     () =>
@@ -288,7 +368,7 @@ function History() {
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block break-words text-[14.5px] font-medium">
-                            {w.name}
+                            {sessionName(w)}
                           </span>
                           <span className="block text-[12.5px] text-muted">
                             {[

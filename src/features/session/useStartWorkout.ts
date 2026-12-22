@@ -4,6 +4,7 @@ import { useActiveWorkout, useScans, useTrainingActions, useWorkouts } from '@/d
 import type { Program, WorkoutFull } from '@/data/rows'
 import type { ProgramDay, Slot } from '@/domain/types'
 import { deloadEarned } from '@/features/train/rotation'
+import { FREE_WORKOUT } from '@/features/train/routines'
 import { newId, planFromDay } from './model'
 
 export interface MesoWeek {
@@ -53,7 +54,7 @@ export function useStartWorkout() {
         workouts?.find((w) => w.bodyweight)?.bodyweight ?? scans?.at(-1)?.peso ?? null
       const w: WorkoutFull = {
         id: newId(),
-        name: opts.day?.name ?? opts.name ?? 'Entreno libre',
+        name: opts.day?.name ?? opts.name ?? FREE_WORKOUT,
         programId: opts.program?.id ?? null,
         dayId: opts.day?.id ?? null,
         startedAt: new Date().toISOString(),

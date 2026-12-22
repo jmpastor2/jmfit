@@ -33,6 +33,7 @@ import {
   recordsBySet,
   workoutMinutes,
 } from './history'
+import { useSessionName } from './useSessionName'
 
 const kg = (n: number | null) => (n == null ? '—' : formatNumber(n))
 
@@ -83,6 +84,7 @@ function WorkoutDetail({ workout }: { workout: WorkoutFull }) {
   const workouts = useWorkouts().data
   const active = useActiveWorkout()
   const lookup = useExerciseLookup()
+  const title = useSessionName()(workout)
   const { saveWorkout, deleteWorkout, saveSets, deleteSets } = useTrainingActions()
   const [editing, setEditing] = useState<LoggedSet | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -133,7 +135,7 @@ function WorkoutDetail({ workout }: { workout: WorkoutFull }) {
     const program = programs?.find((p) => p.id === workout.programId) ?? null
     const w: WorkoutFull = {
       id: newId(),
-      name: workout.name,
+      name: title,
       programId: workout.programId,
       dayId: workout.dayId,
       startedAt: new Date().toISOString(),
@@ -159,7 +161,7 @@ function WorkoutDetail({ workout }: { workout: WorkoutFull }) {
     <>
       <PageHeader
         back="/train"
-        title={workout.name}
+        title={title}
         subtitle={`${formatLongDate(started)} · ${started.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`}
       />
 
@@ -256,7 +258,7 @@ function WorkoutDetail({ workout }: { workout: WorkoutFull }) {
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
         title="¿Borrar esta sesión?"
-        description={`${workout.name} · ${work.length} series. No se puede deshacer.`}
+        description={`${title} · ${work.length} series. No se puede deshacer.`}
         footer={
           <div className="flex flex-col gap-2 pb-1">
             <Button variant="danger" block size="lg" onClick={() => void remove()}>

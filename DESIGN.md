@@ -61,3 +61,17 @@ Radios pequeños: 6 px controles, 8 px botones y bloques, 10 px tarjetas (`.card
   un `Meter`/`Spark`/`LineChart`.
 - Listas: filas de 52 px separadas por `divide-line`, sin tarjeta por fila.
 - Hoja inferior para crear y editar; botón principal dorado en el pie (`footer`).
+
+## Movimiento
+
+El movimiento nunca mueve la maquetación. Tiempos y curvas en `globals.css`.
+
+- **Cambio de pantalla**: transición de vista nativa (`app/navigation.ts`, opción `viewTransition` del router). Las
+  pestañas se funden, entrar en una pantalla la desliza desde la derecha y volver la devuelve (`<html data-nav>`);
+  el gesto de atrás de iOS ya trae la suya y no se repite (`data-nav-native`). La pantalla que llega no anima
+  además sus tarjetas (`data-arriving`). Sin soporte, cambio directo.
+- **Hojas**: curva de iOS, se arrastran para cerrar y siguen la velocidad del dedo (`ui/sheetMotion.ts`).
+- **Barra inferior**: la línea dorada viaja entre pestañas y se queda en la última en las pantallas interiores (`useTab`).
+- **Datos**: las barras crecen, los trazos se descubren de izquierda a derecha; nunca se mueve la maquetación.
+- **Aviso de carga**: una línea fina (`NavProgress`) solo si el código de la pantalla tarda.
+- `prefers-reduced-motion` lo apaga todo (comprobado: ninguna animación en curso al navegar).

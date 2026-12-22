@@ -35,6 +35,9 @@ import {
   tailoredSession,
   weekStreak,
 } from '@/features/train/freshness'
+import { FREE_WORKOUT, type Routine } from '@/features/train/routines'
+import { useOwnRoutines } from '@/features/train/useOwnRoutines'
+import { useSessionName } from '@/features/train/useSessionName'
 import { cadence, fitsCadence, nextProgramDay, realDaysPerWeek } from '@/features/train/rotation'
 import { PROGRAM_TEMPLATES } from '@/content/programs'
 import { recommendTemplate } from '@/features/programs/recommendTemplate'
@@ -44,6 +47,7 @@ import {
   formatInt,
   formatLongDate,
   formatShortDate,
+  lastLoads,
   prValue,
   prescription,
   signed,
@@ -78,6 +82,7 @@ export function TodayPage() {
   const meso = program ? mesoWeek(program, now, workouts) : null
   const name = me.displayName.trim()
   const latestWeight = useLatestWeight()
+  const { own } = useOwnRoutines()
   // With the band connected, recovery, strain and sleep replace the plain readiness block.
   const states = useDayStates(28)
 
@@ -88,7 +93,7 @@ export function TodayPage() {
         eyebrow={formatLongDate(now)}
         title={name ? `${greeting(now)}, ${name}` : greeting(now)}
         subtitle={
-          program && meso
+          program && meso && !own
             ? `${program.name} · ${meso.deload ? 'Semana de descarga' : meso.postponed ? 'Sin descarga: vienes de pocas sesiones' : `Semana ${meso.week} de ${program.mesoWeeks}`}`
             : undefined
         }
@@ -99,7 +104,7 @@ export function TodayPage() {
       <BandAlert />
       {!states && <ReadinessBlock />}
       <FoodBlock now={now} bodyweight={latestWeight?.value ?? null} />
-      <WeekBlock now={now} weeklyTarget={me.weeklyTarget} program={program} />
+      <WeekBlock now={now} weeklyTarget={me.weeklyTarget} program={program} own={own} />
       <MusclesBlock now={now} />
       <RecordsBlock now={now} />
       <BodyBlock now={now} />
@@ -124,7 +129,10 @@ function Block({
       <div className="mb-3 flex min-h-11 items-center justify-between gap-3">
         <h2 className="spec text-ink-2">{title}</h2>
         {link && (
-          <Link to={link.to} className="spec tap-link flex items-center gap-0.5 text-gold">
+          <Link
+            to={link.to}
+            className="spec tap-link flex min-w-11 items-center justify-end gap-0.5 text-gold"
+          >
             {link.label}
             <ChevronRight className="size-3.5" aria-hidden />
           </Link>
@@ -164,8 +172,10 @@ function TodayWorkout({ program, now }: { program: Program | null; now: Date }) 
   const nav = useNavigate()
   const active = useActiveWorkout()
   const workoutsQ = useWorkouts()
+  const sets = useSets().data
   const start = useStartWorkout()
   const lookup = useExerciseLookup()
+  const { routines, own } = useOwnRoutines()
   const [picking, setPicking] = useState(false)
   // «Tengo 30 minutos»: the day cut down to that time (null = the whole day).
   // A low recovery opens the day in its short version: still training, with less to recover from.
@@ -177,6 +187,7 @@ function TodayWorkout({ program, now }: { program: Program | null; now: Date }) 
 
   const next = useMemo(() => nextProgramDay(program, workouts ?? [], now), [program, workouts, now])
   const done = useMemo(() => (workouts ? finishedToday(workouts, now) : null), [workouts, now])
+  const loads = useMemo(() => lastLoads(sets ?? []), [sets])
 
   if (workoutsQ.isPending) {
     return (
@@ -188,14 +199,28 @@ function TodayWorkout({ program, now }: { program: Program | null; now: Date }) 
   }
 
   const startDay = (day: ProgramDay) => void start({ ...(program ? { program } : {}), day })
-  const free = () => void start({ name: 'Entreno libre' })
-  const picker = program && (
+  const startRoutine = (r: Pick<Routine, 'name' | 'slots'>) =>
+    void start({ name: r.name, plan: r.slots })
+  const free = () => void start({ name: FREE_WORKOUT })
+  const picker = (
     <DayPickerSheet
       open={picking}
       onClose={() => setPicking(false)}
       program={program}
+      routines={routines}
       onPick={startDay}
+      onPickRoutine={startRoutine}
     />
+  )
+  const choices = (
+    <div className="mt-4 grid grid-cols-2 gap-2">
+      <Button variant="secondary" onClick={() => setPicking(true)}>
+        Otro día
+      </Button>
+      <Button variant="secondary" onClick={free}>
+        Entreno libre
+      </Button>
+    </div>
   )
 
   if (active) {
@@ -222,7 +247,11 @@ function TodayWorkout({ program, now }: { program: Program | null; now: Date }) 
     )
   }
 
-  if (!program) {
+  // Trains without a program, or without following it: their own rotation says what is next.
+  const routine = own ? routines[0]! : null
+  const day = routine ?? next.day
+
+  if (!program && !day) {
     return (
       <Hero label="Entreno de hoy">
         <HeroTitle>Sin programa activo</HeroTitle>
@@ -239,21 +268,12 @@ function TodayWorkout({ program, now }: { program: Program | null; now: Date }) 
     )
   }
 
-  const { day } = next
-
-  // A program session already finished today closes the day; a free one leaves the plan up.
-  if (done && (done.programId === program.id || !day)) {
+  // What was planned is done, so the day is closed; a free session leaves the program's day up.
+  if (done && (own || done.programId === program?.id || !day)) {
     return (
       <Hero label="Hecho hoy">
         <DoneToday workout={done} />
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <Button variant="secondary" onClick={() => setPicking(true)}>
-            Otro día
-          </Button>
-          <Button variant="secondary" onClick={free}>
-            Entreno libre
-          </Button>
-        </div>
+        {choices}
         {picker}
       </Hero>
     )
@@ -266,20 +286,13 @@ function TodayWorkout({ program, now }: { program: Program | null; now: Date }) 
         <p className="mt-1 text-[14px] text-ink-2">
           El músculo crece mientras descansas. Camina, come bien y duerme.
         </p>
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <Button variant="secondary" onClick={() => setPicking(true)}>
-            Entrenar igualmente
-          </Button>
-          <Button variant="secondary" onClick={free}>
-            Entreno libre
-          </Button>
-        </div>
+        {choices}
         {picker}
       </Hero>
     )
   }
 
-  const meso = mesoWeek(program, now, workouts)
+  const deload = !routine && program ? mesoWeek(program, now, workouts).deload : false
   const express = expressOptions(day.slots, lookup)
   const slots = minutes ? fitToMinutes(day.slots, minutes, lookup) : day.slots
   const totalSets = slots.reduce((t, s) => t + s.sets, 0)
@@ -287,23 +300,38 @@ function TodayWorkout({ program, now }: { program: Program | null; now: Date }) 
     <Hero
       label="Entreno de hoy"
       tone="gold"
-      aside={meso.deload ? <Badge tone="brand">Descarga</Badge> : undefined}
+      aside={deload ? <Badge tone="brand">Descarga</Badge> : undefined}
     >
       <HeroTitle>{day.name}</HeroTitle>
       {day.focus && <p className="mt-0.5 text-[13.5px] text-ink-2">{day.focus}</p>}
-      {next.mode === 'rotation' && next.last && (
+      {routine ? (
         <p className="mt-1 text-[12.5px] text-muted">
-          Siguiente en el orden del programa: el último fue {next.last.day.name} (
-          {formatShortDate(next.last.workout.startedAt, now)}).
+          Lo que más tiempo lleva esperando en tu rotación: lo hiciste el{' '}
+          {formatShortDate(routine.last.startedAt, now)}.
         </p>
+      ) : (
+        next.mode === 'rotation' &&
+        next.last && (
+          <p className="mt-1 text-[12.5px] text-muted">
+            Siguiente en el orden del programa: el último fue {next.last.day.name} (
+            {formatShortDate(next.last.workout.startedAt, now)}).
+          </p>
+        )
       )}
       {slots.length ? (
         <ul className="mt-3 divide-y divide-line">
           {slots.map((s) => (
             <li key={s.id} className="flex min-h-10 items-center justify-between gap-3 py-1.5">
               <span className="min-w-0 break-words text-[14px]">{lookup(s.exerciseId).name}</span>
-              <span className="readout shrink-0 text-[16px] font-semibold text-ink-2">
-                {prescription(s)}
+              <span className="flex shrink-0 items-baseline gap-2">
+                {loads.has(s.exerciseId) && (
+                  <span className="text-[12.5px] text-muted">
+                    {formatNumber(loads.get(s.exerciseId)!)}&nbsp;kg
+                  </span>
+                )}
+                <span className="readout min-w-[58px] text-right text-[16px] font-semibold text-ink-2">
+                  {prescription(s)}
+                </span>
               </span>
             </li>
           ))}
@@ -314,9 +342,10 @@ function TodayWorkout({ program, now }: { program: Program | null; now: Date }) 
         </p>
       )}
       <p className="mt-3 text-[12.5px] text-muted">
-        ≈ {estimateMinutes(slots)} min · {totalSets} series
+        ≈&nbsp;{estimateMinutes(slots)}&nbsp;min · {totalSets} series
+        {loads.size > 0 ? ' · kg de la última vez' : ''}
         {minutes ? ` · versión corta de ${day.slots.length} ejercicios` : ''}
-        {meso.deload ? ' · semana de descarga: menos series y más margen' : ''}
+        {deload ? ' · semana de descarga: menos series y más margen' : ''}
       </p>
       {readiness.level === 'easy' && minutes != null && (
         <p className="mt-2 border-l-2 border-warn pl-3 text-[13px] leading-snug">
@@ -341,11 +370,13 @@ function TodayWorkout({ program, now }: { program: Program | null; now: Date }) 
         className="mt-4"
         leading={<Play className="size-5" />}
         disabled={!slots.length}
-        onClick={() => startDay({ ...day, slots })}
+        onClick={() =>
+          routine ? startRoutine({ name: routine.name, slots }) : startDay({ ...day, slots })
+        }
       >
         Empezar entreno
       </Button>
-      {program.days.length > 1 && (
+      {(program?.days.length ?? 0) + routines.length > 1 && (
         <button
           type="button"
           onClick={() => setPicking(true)}
@@ -366,10 +397,11 @@ function DoneToday({ workout }: { workout: WorkoutFull }) {
     [sets, workout.id],
   )
   const min = workoutMinutes(workout)
+  const sessionName = useSessionName()
   return (
     <Link to={`/workout/${workout.id}`} className="flex items-center gap-3">
       <span className="min-w-0 flex-1">
-        <HeroTitle>{workout.name}</HeroTitle>
+        <HeroTitle>{sessionName(workout)}</HeroTitle>
         <span className="mt-1 block text-[13px] text-muted">
           {min != null ? `${min} min · ` : ''}
           {work} series · buen trabajo, ahora a recuperar
@@ -508,10 +540,13 @@ function WeekBlock({
   now,
   weeklyTarget,
   program,
+  own,
 }: {
   now: Date
   weeklyTarget: number
   program: Program | null
+  /** Trains their own split: the days of the program are not the measure. */
+  own: boolean
 }) {
   const workouts = useWorkouts().data
   const sets = useSets().data
@@ -616,7 +651,7 @@ function WeekBlock({
           </p>
         )}
       </Kpi>
-      {program && pace && better && better.id !== program.templateId && (
+      {!own && program && pace && better && better.id !== program.templateId && (
         <div className="mt-4 border-l-2 border-warn pl-3 text-[13.5px] leading-snug">
           <p>
             Entrenas {formatNumber(pace.perWeek, 1)} veces por semana y tu programa es de{' '}
@@ -739,11 +774,11 @@ function MusclesBlock({ now }: { now: Date }) {
           className="mt-4 h-auto min-h-12 py-2 normal-case tracking-normal"
           onClick={() => void start({ name: 'A medida', plan: tailored.slots })}
         >
-          <span className="flex flex-col items-center">
+          <span className="flex flex-col items-center whitespace-normal">
             <span className="font-display text-[15px] font-semibold uppercase tracking-[0.12em]">
               Sesión a medida
             </span>
-            <span className="font-sans text-[12.5px] font-normal normal-case tracking-normal text-muted">
+            <span className="text-balance font-sans text-[12.5px] font-normal normal-case tracking-normal text-muted">
               {tailored.groups.map((g) => g.label).join(' · ')} con tus ejercicios habituales
             </span>
           </span>

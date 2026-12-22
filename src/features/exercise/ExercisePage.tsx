@@ -19,6 +19,8 @@ import type { WorkoutFull } from '@/data/rows'
 import { bestsByExercise, formatNumber } from '@/domain/training'
 import type { LoggedSet } from '@/domain/types'
 import { newId, slotFor } from '@/features/session/model'
+import { FREE_WORKOUT } from '@/features/train/routines'
+import { useSessionName } from '@/features/train/useSessionName'
 import { RepMaxTable } from '@/features/progress/RepMaxTable'
 import { useExerciseLookup } from './lookup'
 import { bestSetOf, bestSetSeries, e1rmSeries, exerciseSessions, hasE1rm } from './stats'
@@ -31,6 +33,7 @@ export function ExercisePage() {
   const lookup = useExerciseLookup()
   const exercise = lookup(exerciseId)
   const nav = useNavigate()
+  const sessionName = useSessionName()
   const setsQ = useSets()
   const workoutsQ = useWorkouts()
   const scans = useScans().data
@@ -88,7 +91,7 @@ export function ExercisePage() {
       }
       const w: WorkoutFull = {
         id: newId(),
-        name: 'Entreno libre',
+        name: FREE_WORKOUT,
         programId: null,
         dayId: null,
         startedAt: new Date().toISOString(),
@@ -255,7 +258,7 @@ export function ExercisePage() {
                         <span className="block text-[15px] font-medium">{shortDate(s.date)}</span>
                         {s.workoutName && (
                           <span className="block truncate text-[12.5px] text-muted">
-                            {s.workoutName}
+                            {sessionName({ id: s.workoutId, name: s.workoutName })}
                           </span>
                         )}
                       </span>

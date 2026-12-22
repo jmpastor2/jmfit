@@ -11,7 +11,7 @@ import { MUSCLE_LABEL } from '@/content/exercises'
 import { useScans, useSets, useWorkouts } from '@/data/hooks'
 import type { WorkoutFull } from '@/data/rows'
 import { formatNumber } from '@/domain/training'
-import type { Exercise } from '@/domain/types'
+import type { Exercise, PersonalRecord } from '@/domain/types'
 import { useExerciseLookup } from '@/features/exercise/lookup'
 import {
   PR_LABEL,
@@ -28,12 +28,13 @@ import {
   changeOf,
   exerciseProgress,
   type ExerciseProgress,
-  previousSameDay,
+  previousAlike,
   sessionMuscleSets,
   sessionRecords,
   sessionTotals,
   type SessionTotals,
 } from './summary'
+import { useSessionName } from '@/features/train/useSessionName'
 
 export function SummaryPage() {
   const { workoutId } = useParams()
@@ -65,6 +66,7 @@ function Summary({ workout, workouts }: { workout: WorkoutFull; workouts: Workou
   const allSets = useSets().data
   const scans = useScans().data
   const lookup = useExerciseLookup()
+  const sessionName = useSessionName()
 
   const data = useMemo(() => {
     const all = allSets ?? []
@@ -72,7 +74,7 @@ function Summary({ workout, workouts }: { workout: WorkoutFull; workouts: Workou
     const exercisesById: Record<string, Exercise> = {}
     for (const s of mine) exercisesById[s.exerciseId] ??= lookup(s.exerciseId)
     const bodyweight = workout.bodyweight ?? scans?.at(-1)?.peso ?? null
-    const prev = previousSameDay(workout, workouts)
+    const prev = previousAlike(workout, workouts, all, lookup)
     const prevSets = prev ? all.filter((s) => s.workoutId === prev.id) : []
     return {
       totals: sessionTotals(mine, { exercisesById, bodyweight }),
@@ -103,7 +105,7 @@ function Summary({ workout, workouts }: { workout: WorkoutFull; workouts: Workou
     <>
       <PageHeader
         eyebrow={<span className="text-gold">Sesión terminada</span>}
-        title={workout.name}
+        title={sessionName(workout)}
         subtitle={formatLongDate(new Date(workout.startedAt))}
       />
 
@@ -119,12 +121,14 @@ function Summary({ workout, workouts }: { workout: WorkoutFull; workouts: Workou
         />
       </section>
 
+      {data.records.length > 0 && <Records records={data.records} lookup={lookup} />}
+
       <section className="border-t border-line py-5">
         <h2 className="spec mb-3 text-ink-2">Frente a la última vez</h2>
         {data.prev && data.prevTotals ? (
           <>
             <p className="mb-3 text-[13px] text-muted">
-              {data.prev.name} del {formatShortDate(data.prev.startedAt, now)}
+              {sessionName(data.prev)} del {formatShortDate(data.prev.startedAt, now)}
             </p>
             <div className="grid grid-cols-3 gap-3">
               <Compare
@@ -162,39 +166,14 @@ function Summary({ workout, workouts }: { workout: WorkoutFull; workouts: Workou
 
       <BandSessionCard workout={workout} />
 
-      <section className="border-t border-line py-5">
-        <h2 className="spec mb-3 text-ink-2">Récords batidos</h2>
-        {data.records.length ? (
-          <ul className="divide-y divide-line">
-            {data.records.map((pr) => (
-              <li
-                key={`${pr.exerciseId}-${pr.kind}`}
-                className="flex min-h-[52px] items-center gap-3 py-2"
-              >
-                <Trophy className="size-4 shrink-0 text-gold" aria-hidden />
-                <span className="min-w-0 flex-1">
-                  <span className="block break-words text-[14.5px] font-medium">
-                    {lookup(pr.exerciseId).name}
-                  </span>
-                  <span className="block text-[12.5px] text-muted">
-                    {PR_LABEL[pr.kind]}
-                    {pr.previous != null
-                      ? ` · antes ${pr.kind === 'reps' ? `${pr.previous} reps` : `${formatNumber(pr.previous)} kg`}`
-                      : ''}
-                  </span>
-                </span>
-                <span className="readout shrink-0 text-[18px] font-semibold text-gold">
-                  {prValue(pr, (n) => formatNumber(n))}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
+      {!data.records.length && (
+        <section className="border-t border-line py-5">
+          <h2 className="spec mb-3 text-ink-2">Récords batidos</h2>
           <p className="text-[13.5px] text-muted">
             Hoy no ha caído ningún récord. Las sesiones sólidas son las que los preparan.
           </p>
-        )}
-      </section>
+        </section>
+      )}
 
       {data.muscles.length > 0 && (
         <section className="border-t border-line py-5">
@@ -232,6 +211,62 @@ function Summary({ workout, workouts }: { workout: WorkoutFull; workouts: Workou
         </Link>
       </div>
     </>
+  )
+}
+
+/**
+ * What was beaten, right under the totals: the best news of the day does not wait below. One
+ * row per exercise, however many of its marks fell.
+ */
+function Records({
+  records,
+  lookup,
+}: {
+  records: readonly PersonalRecord[]
+  lookup: (id: string) => Exercise
+}) {
+  const byExercise = new Map<string, PersonalRecord[]>()
+  for (const pr of records)
+    byExercise.set(pr.exerciseId, [...(byExercise.get(pr.exerciseId) ?? []), pr])
+  return (
+    <section className="border-t border-gold-dark py-5">
+      <h2 className="spec mb-1 text-gold">
+        {records.length === 1 ? 'Un récord batido' : `${records.length} récords batidos`}
+      </h2>
+      <ul className="divide-y divide-line">
+        {[...byExercise].map(([id, prs], i) => {
+          const delay = { animationDelay: `${350 + i * 130}ms` }
+          return (
+            <li
+              key={id}
+              className="set-flash -mx-2 flex gap-3 rounded-[6px] px-2 py-3"
+              style={delay}
+            >
+              <Trophy className="pop mt-0.5 size-4 shrink-0 text-gold" style={delay} aria-hidden />
+              <div className="min-w-0 flex-1">
+                <span className="block break-words text-[14.5px] font-medium">
+                  {lookup(id).name}
+                </span>
+                <ul className="mt-1.5 flex flex-col gap-1">
+                  {prs.map((pr) => (
+                    <li key={pr.kind} className="flex items-baseline justify-between gap-3">
+                      <span className="text-[12.5px] text-muted">
+                        {PR_LABEL[pr.kind]}
+                        {pr.previous != null &&
+                          ` · antes ${pr.kind === 'reps' ? `${pr.previous} reps` : `${formatNumber(pr.previous)} kg`}`}
+                      </span>
+                      <span className="readout shrink-0 text-[17px] font-semibold text-gold">
+                        {prValue(pr, (n) => formatNumber(n))}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 

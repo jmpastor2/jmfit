@@ -137,6 +137,19 @@ export const countEffective = (sets: readonly LoggedSet[]) => sets.filter(isEffe
 export const countWork = (sets: readonly LoggedSet[]) =>
   sets.filter((s) => s.kind !== 'warmup').length
 
+/** The heaviest work set of the last time each exercise was done, in kg. */
+export function lastLoads(sets: readonly LoggedSet[]): Map<string, number> {
+  const last = new Map<string, { workoutId: string; at: string; kg: number }>()
+  for (const s of sets) {
+    if (s.kind === 'warmup' || !s.weight) continue
+    const cur = last.get(s.exerciseId)
+    if (cur?.workoutId === s.workoutId) cur.kg = Math.max(cur.kg, s.weight)
+    else if (!cur || s.doneAt > cur.at)
+      last.set(s.exerciseId, { workoutId: s.workoutId, at: s.doneAt, kg: s.weight })
+  }
+  return new Map([...last].map(([id, { kg }]) => [id, kg]))
+}
+
 const byTime = (a: LoggedSet, b: LoggedSet) =>
   byText(a.doneAt, b.doneAt) || a.exerciseIndex - b.exerciseIndex || a.setIndex - b.setIndex
 

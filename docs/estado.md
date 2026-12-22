@@ -1,4 +1,4 @@
-# Estado (2026-10-30)
+# Estado (2026-12-22)
 
 Forja 1.0 sustituye a JM Fit v3 (la app vieja queda en el historial de git; su esquema en `legacy/`).
 
@@ -175,6 +175,17 @@ Forja 1.0 sustituye a JM Fit v3 (la app vieja queda en el historial de git; su e
   historial (pulso medio, kcal, carga cardio, zonas; `bandSessionFor`), barra de zonas en «Otras
   actividades». Calorías de hoy = objetivo + lo que la pulsera ve por encima de un día normal (solo
   hacia arriba, hasta +600). Las tareas del hogar no cuentan como actividad.
+
+- 2026-12-22 (tus entrenos, movimiento y rendimiento):
+  - **Tus entrenos** (`features/train/routines.ts`): los entrenos libres que se repiten se reconocen por su grupo
+    principal (60 días, dos veces o más) y se convierten en rutinas con los ejercicios habituales. Si tres de los
+    últimos cuatro no son del programa, Hoy propone la rutina que más tiempo lleva esperando, con los kg de la última
+    vez; en Entrenar, la lista completa y «Guardarlos como mi programa».
+  - **Nombres**: un «Entreno libre» se llama por lo que se entrenó («Espalda y bíceps»), en el historial y el resumen.
+  - **Récords** en el resumen, justo bajo los totales, una fila por ejercicio; se compara con el último parecido.
+  - **Movimiento**: transiciones de pantalla nativas, hojas arrastrables, barra y avisos (`DESIGN.md`, Movimiento).
+  - **Rendimiento** (CPU 4x): la primera visita a una pantalla pinta en 64–100 ms (antes unos 340, con 20 fotogramas en
+    blanco); primera pantalla en 384 ms (antes 580). Lo que queda bajo el pliegue, después (`ui/Later.tsx`).
 
 ## Pendiente
 

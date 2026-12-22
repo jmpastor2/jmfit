@@ -14,7 +14,8 @@ import {
 } from '@/domain/training'
 import type { Exercise, LoggedSet, Muscle, PersonalRecord } from '@/domain/types'
 import { lastSameDay, workoutKeyOf } from '@/features/train/dayMatch'
-import { PR_RANK } from '@/features/train/history'
+import { PR_RANK, setsByWorkout } from '@/features/train/history'
+import { FREE_WORKOUT, sessionFocus } from '@/features/train/routines'
 import { byText } from '@/lib/compare'
 
 export interface SessionTotals {
@@ -49,6 +50,31 @@ export function previousSameDay(
     excludeId: workout.id,
     before: workout.startedAt,
   })
+}
+
+/**
+ * What a session is compared with: the last one of the same day or, for one outside a program,
+ * the last one about the same muscles (back with back), whatever exercises it had.
+ */
+export function previousAlike(
+  workout: WorkoutFull,
+  workouts: readonly WorkoutFull[],
+  sets: readonly LoggedSet[],
+  lookup: (id: string) => Exercise,
+): WorkoutFull | null {
+  const named = workout.name !== FREE_WORKOUT || workout.plan.length > 0
+  const same = named ? previousSameDay(workout, workouts) : null
+  if (same || workout.dayId) return same
+  const byWorkout = setsByWorkout(sets)
+  const mainOf = (w: WorkoutFull) => sessionFocus(byWorkout.get(w.id) ?? [], lookup)?.main
+  const main = mainOf(workout)
+  if (!main) return null
+  return (
+    workouts
+      .filter((w) => w.endedAt && w.startedAt < workout.startedAt)
+      .toSorted((a, b) => byText(b.startedAt, a.startedAt))
+      .find((w) => mainOf(w) === main) ?? null
+  )
 }
 
 /**
