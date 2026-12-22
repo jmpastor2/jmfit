@@ -7,8 +7,10 @@ import { Badge, SectionTitle, Skeleton } from '@/components/ui/primitives'
 import { useToast } from '@/components/ui/Toast'
 import { useActiveProgram, useProgramActions, useScans, useSets, useWorkouts } from '@/data/hooks'
 import type { Program, WorkoutFull } from '@/data/rows'
-import { formatNumber, localDateKey, tonnage } from '@/domain/training'
-import type { Exercise, ZoneMinutes } from '@/domain/types'
+import { formatNumber, isDynamicWorkout, localDateKey, tonnage } from '@/domain/training'
+import type { Exercise, LoggedSet, ZoneMinutes } from '@/domain/types'
+import { resultOf, resultText } from '@/features/dynamic/engine'
+import { Rhythm } from '@/features/dynamic/Rhythm'
 import { useExerciseLookup } from '@/features/exercise/lookup'
 import { newId } from '@/features/session/model'
 import { mesoWeek, useStartWorkout } from '@/features/session/useStartWorkout'
@@ -63,6 +65,22 @@ export function TrainPage() {
           </Button>
         </section>
       )}
+
+      <Link
+        to="/dynamic"
+        className="mb-4 flex min-h-[68px] items-center gap-4 border-y border-line py-3 active:bg-panel-2"
+      >
+        <Rhythm format="circuit" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-[19px] font-semibold uppercase leading-tight tracking-[0.05em]">
+            Dinámicos
+          </span>
+          <span className="block text-[13px] leading-snug text-muted">
+            Circuito, tabata, EMOM, AMRAP o escalera: el reloj manda.
+          </span>
+        </span>
+        <ChevronRight className="size-5 shrink-0 text-gold" aria-hidden />
+      </Link>
 
       <div className="mb-6 grid grid-cols-2 gap-2">
         <Button
@@ -325,13 +343,17 @@ function History() {
     const exercisesById: Record<string, Exercise> = {}
     for (const s of all)
       if (!exercisesById[s.exerciseId]) exercisesById[s.exerciseId] = lookup(s.exerciseId)
-    const out = new Map<string, { sets: number; tonnage: number; prs: number }>()
+    const out = new Map<
+      string,
+      { sets: number; tonnage: number; prs: number; clock: string | null }
+    >()
     for (const w of finished) {
       const list = byWorkout.get(w.id) ?? []
       out.set(w.id, {
         sets: list.filter((s) => s.kind !== 'warmup').length,
         tonnage: tonnage(list, { exercisesById, bodyweight: w.bodyweight ?? fallbackBw }),
         prs: list.reduce((t, s) => t + (prs.get(s.id)?.length ? 1 : 0), 0),
+        clock: isDynamicWorkout(w) ? (dynamicText(w, list) ?? null) : null,
       })
     }
     return out
@@ -373,8 +395,8 @@ function History() {
                           <span className="block text-[12.5px] text-muted">
                             {[
                               min != null ? `${min} min` : null,
-                              st ? `${st.sets} series` : null,
-                              st && st.tonnage ? `${formatInt(st.tonnage)} kg` : null,
+                              st ? (st.clock ?? `${st.sets} series`) : null,
+                              st && !st.clock && st.tonnage ? `${formatInt(st.tonnage)} kg` : null,
                             ]
                               .filter(Boolean)
                               .join(' · ')}
@@ -402,6 +424,11 @@ function History() {
       )}
     </section>
   )
+}
+
+const dynamicText = (w: WorkoutFull, sets: readonly LoggedSet[]) => {
+  const result = resultOf(w, sets)
+  return result && resultText(result)
 }
 
 /** A thin bar of the session's minutes per heart rate zone, light to peak. */

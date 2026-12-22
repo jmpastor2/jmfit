@@ -3,6 +3,7 @@ import { Check } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { Splash } from '@/components/layout/Splash'
+import { BrandMark } from '@/components/brand/Brand'
 import { Button } from '@/components/ui/Button'
 import { Field, Input } from '@/components/ui/Field'
 import { Segmented } from '@/components/ui/primitives'
@@ -11,7 +12,6 @@ import { localDateKey } from '@/domain/training'
 import type { Profile } from '@/data/rows'
 import type { Experience, Goal } from '@/domain/types'
 import { EXPERIENCE_LABEL, GOAL_LABEL, GOAL_ORDER } from '@/features/programs/labels'
-import { BrandMark } from './BrandMark'
 import { useSession } from './SessionProvider'
 
 const STEPS = ['Tú', 'Nivel', 'Objetivo', 'Días'] as const
@@ -94,7 +94,7 @@ function Wizard({ profile }: { profile: Profile }) {
   return (
     <div className="safe-top mx-auto flex min-h-dvh max-w-md flex-col px-5 pb-6">
       <header className="flex items-center gap-3 pt-4">
-        <BrandMark className="size-8" />
+        <BrandMark className="h-8" />
         <div className="flex flex-1 gap-1.5" aria-label={`Paso ${step + 1} de ${STEPS.length}`}>
           {STEPS.map((s, i) => (
             <span

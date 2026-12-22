@@ -20,7 +20,7 @@ self.addEventListener('push', (event) => {
       tag: data.tag || 'forja',
       renotify: true,
       icon: scoped('icons/icon-192.png'),
-      badge: scoped('icons/icon-192.png'),
+      badge: scoped('icons/badge-96.png'),
       vibrate: [180, 90, 180],
       data: { url: data.url || '' },
     }),

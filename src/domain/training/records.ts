@@ -17,6 +17,8 @@ const EPS = 1e-9
 export function isRecordEligible(s: LoggedSet): s is ValidSet {
   return (
     s.kind !== 'warmup' &&
+    // Done to a clock, tired and light on purpose: it says nothing about strength.
+    !s.paced &&
     s.weight != null &&
     Number.isFinite(s.weight) &&
     s.weight >= 0 &&

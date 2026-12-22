@@ -10,8 +10,15 @@ import { EmptyState, Skeleton } from '@/components/ui/primitives'
 import { MUSCLE_LABEL } from '@/content/exercises'
 import { useScans, useSets, useWorkouts } from '@/data/hooks'
 import type { WorkoutFull } from '@/data/rows'
-import { formatNumber } from '@/domain/training'
-import type { Exercise, PersonalRecord } from '@/domain/types'
+import { formatNumber, isDynamicWorkout } from '@/domain/training'
+import type { Exercise, LoggedSet, PersonalRecord } from '@/domain/types'
+import {
+  earlierRuns,
+  formatInfo,
+  keyOfWorkout,
+  resultOf,
+  resultText,
+} from '@/features/dynamic/engine'
 import { useExerciseLookup } from '@/features/exercise/lookup'
 import {
   PR_LABEL,
@@ -22,6 +29,7 @@ import {
   signed,
 } from '@/features/train/history'
 import { useNow } from '@/lib/useNow'
+import { GainSection } from '@/features/rewards/GainSection'
 import { BandSessionCard } from '@/features/state/BandSession'
 import { ProgramSwapsSection } from './ProgramSwaps'
 import {
@@ -100,6 +108,9 @@ function Summary({ workout, workouts }: { workout: WorkoutFull; workouts: Workou
     Math.round((end.getTime() - new Date(workout.startedAt).getTime()) / 60_000),
   )
   const maxMuscle = data.muscles[0]?.sets ?? 0
+  const dynamic = workout.plan.some((s) => s.dynamic)
+  // All of it to the clock: what counts is its result, not how each set compares.
+  const clockOnly = isDynamicWorkout(workout)
 
   return (
     <>
@@ -109,64 +120,71 @@ function Summary({ workout, workouts }: { workout: WorkoutFull; workouts: Workou
         subtitle={formatLongDate(new Date(workout.startedAt))}
       />
 
+      {dynamic && <DynamicSection workout={workout} workouts={workouts} sets={allSets ?? []} />}
       <section className="grid grid-cols-2 gap-x-4 gap-y-5 pb-6">
         <Kpi label="Duración" value={<CountUp value={minutes} />} unit="min" size="lg" />
         <Kpi label="Series" value={<CountUp value={data.totals.sets} />} size="lg" />
         <Kpi label="Repeticiones" value={<CountUp value={data.totals.reps} />} size="lg" />
-        <Kpi
-          label="Tonelaje"
-          value={<CountUp value={Math.round(data.totals.tonnage)} format={formatInt} />}
-          unit="kg"
-          size="lg"
-        />
-      </section>
-
-      {data.records.length > 0 && <Records records={data.records} lookup={lookup} />}
-
-      <section className="border-t border-line py-5">
-        <h2 className="spec mb-3 text-ink-2">Frente a la última vez</h2>
-        {data.prev && data.prevTotals ? (
-          <>
-            <p className="mb-3 text-[13px] text-muted">
-              {sessionName(data.prev)} del {formatShortDate(data.prev.startedAt, now)}
-            </p>
-            <div className="grid grid-cols-3 gap-3">
-              <Compare
-                label="Series"
-                cur={data.totals}
-                prev={data.prevTotals}
-                pick={(t) => t.sets}
-                fmt={String}
-              />
-              <Compare
-                label="Reps"
-                cur={data.totals}
-                prev={data.prevTotals}
-                pick={(t) => t.reps}
-                fmt={String}
-              />
-              <Compare
-                label="Tonelaje"
-                cur={data.totals}
-                prev={data.prevTotals}
-                pick={(t) => t.tonnage}
-                fmt={formatInt}
-                unit="kg"
-              />
-            </div>
-          </>
-        ) : (
-          <p className="text-[13.5px] text-muted">
-            Primera vez con esta sesión: hoy queda como tu referencia para la próxima.
-          </p>
+        {(data.totals.tonnage > 0 || !clockOnly) && (
+          <Kpi
+            label="Tonelaje"
+            value={<CountUp value={Math.round(data.totals.tonnage)} format={formatInt} />}
+            unit="kg"
+            size="lg"
+          />
         )}
       </section>
 
-      <ProgressSection rows={data.progress} lookup={lookup} now={now} />
+      <GainSection workoutId={workout.id} live={now.getTime() - end.getTime() < 3_600_000} />
+
+      {data.records.length > 0 && <Records records={data.records} lookup={lookup} />}
+
+      {!clockOnly && (
+        <section className="border-t border-line py-5">
+          <h2 className="spec mb-3 text-ink-2">Frente a la última vez</h2>
+          {data.prev && data.prevTotals ? (
+            <>
+              <p className="mb-3 text-[13px] text-muted">
+                {sessionName(data.prev)} del {formatShortDate(data.prev.startedAt, now)}
+              </p>
+              <div className="grid grid-cols-3 gap-3">
+                <Compare
+                  label="Series"
+                  cur={data.totals}
+                  prev={data.prevTotals}
+                  pick={(t) => t.sets}
+                  fmt={String}
+                />
+                <Compare
+                  label="Reps"
+                  cur={data.totals}
+                  prev={data.prevTotals}
+                  pick={(t) => t.reps}
+                  fmt={String}
+                />
+                <Compare
+                  label="Tonelaje"
+                  cur={data.totals}
+                  prev={data.prevTotals}
+                  pick={(t) => t.tonnage}
+                  fmt={formatInt}
+                  unit="kg"
+                />
+              </div>
+            </>
+          ) : (
+            <p className="text-[13.5px] text-muted">
+              Primera vez con esta sesión: hoy queda como tu referencia para la próxima.
+            </p>
+          )}
+        </section>
+      )}
+
+      {!clockOnly && <ProgressSection rows={data.progress} lookup={lookup} now={now} />}
 
       <BandSessionCard workout={workout} />
 
-      {!data.records.length && (
+      {!data.records.length && !clockOnly && (
         <section className="border-t border-line py-5">
           <h2 className="spec mb-3 text-ink-2">Récords batidos</h2>
           <p className="text-[13.5px] text-muted">
@@ -211,6 +229,48 @@ function Summary({ workout, workouts }: { workout: WorkoutFull; workouts: Workou
         </Link>
       </div>
     </>
+  )
+}
+
+/** The part done to the clock: its result, and how it stands against the same one before. */
+function DynamicSection({
+  workout,
+  workouts,
+  sets,
+}: {
+  workout: WorkoutFull
+  workouts: readonly WorkoutFull[]
+  sets: readonly LoggedSet[]
+}) {
+  const { result, earlier } = useMemo(() => {
+    const key = keyOfWorkout(workout)
+    return {
+      result: resultOf(
+        workout,
+        sets.filter((s) => s.workoutId === workout.id),
+      ),
+      earlier: key ? earlierRuns(key, workouts, sets, workout.startedAt) : null,
+    }
+  }, [workout, workouts, sets])
+  if (!result) return null
+  const beaten = earlier && result.score > earlier.best.result.score
+  return (
+    <section className="pb-6">
+      <h2 className="spec text-gold">
+        {formatInfo(result.spec.format).name}
+        {result.spec.minutes ? ` ${result.spec.minutes} min` : ''}
+      </h2>
+      <div className="font-display text-[clamp(44px,14vw,64px)] font-bold uppercase leading-[0.92] tracking-[0.01em]">
+        {resultText(result)}
+      </div>
+      <p className="mt-2 text-[14px] text-ink-2">
+        {beaten
+          ? `Tu mejor marca en este. Antes, ${resultText(earlier.best.result)}.`
+          : earlier
+            ? `Tu mejor: ${resultText(earlier.best.result)}, del ${formatShortDate(earlier.best.date)}.`
+            : 'La primera vez: queda como referencia. Repítelo desde el historial para compararte.'}
+      </p>
+    </section>
   )
 }
 

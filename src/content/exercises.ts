@@ -6,6 +6,7 @@
  * Videos come from `videos.ts`, which only contains YouTube ids verified via oEmbed.
  */
 import type { Equipment, Exercise, Muscle } from '@/domain/types'
+import { MORE_EXERCISES } from './exercises.more'
 import { EXERCISE_VIDEOS } from './videos'
 import { byName } from '@/lib/compare'
 
@@ -3101,6 +3102,7 @@ const DEFS: ExerciseDef[] = [
     secondary: [],
     equipment: 'cardio',
     pattern: 'cardio',
+    timed: true,
     compound: false,
     increment: 1,
     restSec: 60,
@@ -3119,6 +3121,7 @@ const DEFS: ExerciseDef[] = [
     secondary: [],
     equipment: 'cardio',
     pattern: 'cardio',
+    timed: true,
     compound: false,
     increment: 1,
     restSec: 60,
@@ -3137,6 +3140,7 @@ const DEFS: ExerciseDef[] = [
     secondary: [],
     equipment: 'cardio',
     pattern: 'cardio',
+    timed: true,
     compound: false,
     increment: 1,
     restSec: 60,
@@ -3155,6 +3159,7 @@ const DEFS: ExerciseDef[] = [
     secondary: [],
     equipment: 'cardio',
     pattern: 'cardio',
+    timed: true,
     compound: false,
     increment: 1,
     restSec: 60,
@@ -3173,6 +3178,7 @@ const DEFS: ExerciseDef[] = [
     secondary: [],
     equipment: 'cardio',
     pattern: 'cardio',
+    timed: true,
     compound: false,
     increment: 1,
     restSec: 60,
@@ -3185,7 +3191,7 @@ const DEFS: ExerciseDef[] = [
   },
 ]
 
-export const EXERCISES: readonly Exercise[] = DEFS.map(def)
+export const EXERCISES: readonly Exercise[] = [...DEFS, ...MORE_EXERCISES].map(def)
 
 const BY_ID = new Map(EXERCISES.map((e) => [e.id, e]))
 

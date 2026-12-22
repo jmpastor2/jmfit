@@ -7,6 +7,7 @@ import { AccessPending } from '@/features/access/AccessPending'
 import { accessVerdict, useAccess } from '@/features/access/data'
 import { useSession } from '@/features/auth/SessionProvider'
 import { ActiveSessionBar } from '@/features/session/ActiveSessionBar'
+import { RestAlert } from '@/features/session/RestAlert'
 import { startRestAlarmSync } from '@/features/session/restAlarmSync'
 import { useOnline } from '@/lib/useOnline'
 import { NavProgress } from './NavProgress'
@@ -29,7 +30,7 @@ export function AppShell() {
   const online = useOnline()
   const { pathname } = useLocation()
   // The session player is a full-screen tool: no dock, nothing else competing for the thumb.
-  const immersive = pathname === '/session'
+  const immersive = pathname === '/session' || pathname === '/dynamic/play'
 
   if (status === 'loading') return <Splash />
   if (status === 'signed_out') return <Navigate to="/auth" replace />
@@ -58,10 +59,13 @@ export function AppShell() {
       </main>
       {!immersive && (
         <>
-          <ActiveSessionBar />
+          {/* Setting up a dynamic one is already part of the open session: its button goes there. */}
+          {pathname !== '/dynamic' && <ActiveSessionBar />}
           <TabBar />
         </>
       )}
+      {/* Here and not in the session: the rest also ends while looking at another screen. */}
+      <RestAlert sound={profile.data.restSound} />
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { clsx } from 'clsx'
 import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useActiveWorkout } from '@/data/hooks'
@@ -6,7 +7,7 @@ import { fmtClock, useRest } from './restTimer'
 /** While a session is open, a slim gold bar above the dock leads back to it. */
 export function ActiveSessionBar() {
   const workout = useActiveWorkout()
-  const { rest, left } = useRest()
+  const { rest, left, over } = useRest()
   if (!workout) return null
   return (
     <Link
@@ -19,8 +20,10 @@ export function ActiveSessionBar() {
         <span className="block truncate text-[14px] font-medium">{workout.name}</span>
       </span>
       {rest && (
-        <span className="readout text-[22px] font-semibold text-ink">
-          {left ? fmtClock(left) : '0:00'}
+        <span
+          className={clsx('readout text-[22px] font-semibold', left ? 'text-ink' : 'text-gold')}
+        >
+          {left ? fmtClock(left) : `+${fmtClock(over)}`}
         </span>
       )}
       <ChevronRight className="size-5 text-gold" />

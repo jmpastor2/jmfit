@@ -7,6 +7,7 @@ import {
   HeartPulse,
   KeyRound,
   LogOut,
+  Medal,
   Settings,
   Target,
   CalendarRange,
@@ -119,6 +120,7 @@ export function MorePage() {
       </Link>
 
       <ul className="divide-y divide-line border-y border-line">
+        <NavRow to="/rewards" icon={<Medal />} label="Logros" />
         <NavRow to="/goals" icon={<Target />} label="Objetivos" />
         <NavRow to="/programs" icon={<CalendarRange />} label="Programas" />
         <NavRow to="/library" icon={<BookOpen />} label="Biblioteca y vídeos" />

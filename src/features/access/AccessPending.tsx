@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { useToast } from '@/components/ui/Toast'
-import { BrandMark } from '@/features/auth/BrandMark'
+import { BrandHero } from '@/components/brand/Brand'
 import { useSession } from '@/features/auth/SessionProvider'
 import { requireSupabase } from '@/lib/supabase'
 import { useAccess } from './data'
@@ -54,12 +54,9 @@ export function AccessPending({ verdict }: { verdict: 'pending' | 'rejected' }) 
   const copy = COPY[verdict]
   return (
     <div className="safe-top mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-6 pb-10">
-      <div className="mb-10 flex flex-col items-center text-center">
-        <BrandMark className="size-16" />
-        <h1 className="mt-6 font-display text-[34px] font-semibold uppercase tracking-[0.32em] text-ink">
-          Forja
-        </h1>
-      </div>
+      <h1 className="mb-10">
+        <BrandHero motion="in" />
+      </h1>
       <div className="text-center" role="status">
         <h2 className="font-display text-[22px] font-semibold uppercase tracking-[0.06em]">
           {copy.title}

@@ -13,11 +13,12 @@ import { EmptyState, Segmented, SectionTitle, Skeleton } from '@/components/ui/p
 import { MUSCLE_LABEL } from '@/content/exercises'
 import { useMe, useProgramActions, usePrograms } from '@/data/hooks'
 import type { Program } from '@/data/rows'
-import { formatNumber } from '@/domain/training'
-import type { Muscle, ProgramDay, Slot } from '@/domain/types'
+import { formatNumber, techniquesFor } from '@/domain/training'
+import type { Exercise, Muscle, ProgramDay, Slot } from '@/domain/types'
 import { ExercisePicker } from '@/features/exercise/ExercisePicker'
 import { useExerciseLookup } from '@/features/exercise/lookup'
-import { newId, slotFor } from '@/features/session/model'
+import { newId, slotFor, withExercise } from '@/features/session/model'
+import { TechniquePicker } from '@/features/session/TechniquePicker'
 import { formatPrescription, formatRest, WEEKDAY_LONG } from './labels'
 import { MUSCLE_ORDER, VOLUME_RANGES } from './landmarkRanges'
 import {
@@ -331,7 +332,7 @@ function Editor({ initial }: { initial: Program }) {
                             bad ? 'text-danger' : 'text-ink-2',
                           )}
                         >
-                          {formatPrescription(s)}
+                          {formatPrescription(s, lookup(s.exerciseId).timed)}
                         </span>
                       </button>
                     </li>
@@ -407,7 +408,7 @@ function Editor({ initial }: { initial: Program }) {
         slot={editingSlot}
         index={editingSlotDay && editingSlot ? editingSlotDay.slots.indexOf(editingSlot) : 0}
         count={editingSlotDay?.slots.length ?? 0}
-        exerciseName={editingSlot ? lookup(editingSlot.exerciseId).name : ''}
+        exercise={editingSlot ? lookup(editingSlot.exerciseId) : null}
         onClose={() => setSlotEdit(null)}
         onChange={(p) => slotEdit && patchSlot(slotEdit.dayId, slotEdit.slotId, p)}
         onMove={(delta) => {
@@ -431,7 +432,10 @@ function Editor({ initial }: { initial: Program }) {
         onPick={(e) => {
           if (!pickFor) return
           if (pickFor.slotId) {
-            patchSlot(pickFor.dayId, pickFor.slotId, { exerciseId: e.id, restSec: e.restSec })
+            const { dayId, slotId } = pickFor
+            setSlots(dayId, (slots) =>
+              slots.map((s) => (s.id === slotId ? withExercise(s, lookup(s.exerciseId), e) : s)),
+            )
           } else {
             setSlots(pickFor.dayId, (slots) => [...slots, slotFor(e)])
           }
@@ -664,7 +668,7 @@ function SlotSheet({
   slot,
   index,
   count,
-  exerciseName,
+  exercise,
   onClose,
   onChange,
   onMove,
@@ -674,7 +678,7 @@ function SlotSheet({
   slot: Slot | null
   index: number
   count: number
-  exerciseName: string
+  exercise: Exercise | null
   onClose: () => void
   onChange: (p: Partial<Slot>) => void
   onMove: (delta: number) => void
@@ -682,6 +686,10 @@ function SlotSheet({
   onDelete: () => void
 }) {
   const errors = slot ? validateSlot(slot) : []
+  // By time, the range is in seconds: by fives in a hold, by minutes on a machine.
+  const timed = Boolean(exercise?.timed)
+  const step = !timed ? 1 : exercise?.equipment === 'cardio' ? 60 : 5
+  const range = { min: timed ? step : 1, max: timed ? 5400 : 50, step }
   const restChoices =
     slot && !REST_OPTIONS.includes(slot.restSec)
       ? [...REST_OPTIONS, slot.restSec].toSorted((a, b) => a - b)
@@ -690,8 +698,8 @@ function SlotSheet({
     <Sheet
       open={slot !== null}
       onClose={onClose}
-      title={exerciseName}
-      {...(slot ? { description: formatPrescription(slot) } : {})}
+      title={exercise?.name ?? ''}
+      {...(slot ? { description: formatPrescription(slot, timed) } : {})}
       tall
       footer={
         <Button block size="lg" disabled={errors.length > 0} onClick={onClose}>
@@ -713,26 +721,28 @@ function SlotSheet({
               max={10}
               onChange={(sets) => onChange({ sets })}
             />
+            {timed ? (
+              <span />
+            ) : (
+              <Stepper
+                label="RIR"
+                value={slot.rir}
+                min={0}
+                max={5}
+                onChange={(rir) => onChange({ rir })}
+              />
+            )}
             <Stepper
-              label="RIR"
-              value={slot.rir}
-              min={0}
-              max={5}
-              onChange={(rir) => onChange({ rir })}
-            />
-            <Stepper
-              label="Reps mín."
+              label={timed ? 'Segundos mín.' : 'Reps mín.'}
               value={slot.repMin}
-              min={1}
-              max={50}
+              {...range}
               invalid={slot.repMin > slot.repMax}
               onChange={(repMin) => onChange({ repMin })}
             />
             <Stepper
-              label="Reps máx."
+              label={timed ? 'Segundos máx.' : 'Reps máx.'}
               value={slot.repMax}
-              min={1}
-              max={50}
+              {...range}
               invalid={slot.repMin > slot.repMax}
               onChange={(repMax) => onChange({ repMax })}
             />
@@ -758,6 +768,14 @@ function SlotSheet({
               </Select>
             )}
           </Field>
+
+          {exercise && techniquesFor(exercise).length > 0 && (
+            <TechniquePicker
+              exercise={exercise}
+              value={slot.technique}
+              onChange={(technique) => onChange({ technique })}
+            />
+          )}
 
           <div>
             <div className="mb-1.5 text-[13px] font-medium text-ink-2">Superserie</div>
@@ -822,6 +840,7 @@ function Stepper({
   value,
   min,
   max,
+  step = 1,
   invalid,
   onChange,
 }: {
@@ -829,6 +848,7 @@ function Stepper({
   value: number
   min: number
   max: number
+  step?: number
   invalid?: boolean
   onChange: (v: number) => void
 }) {
@@ -845,7 +865,7 @@ function Stepper({
           type="button"
           aria-label={`Menos ${label.toLowerCase()}`}
           disabled={value <= min}
-          onClick={() => onChange(Math.max(min, value - 1))}
+          onClick={() => onChange(Math.max(min, value - step))}
           className="grid h-full w-12 place-items-center text-ink-2 disabled:text-muted/50"
         >
           <Minus className="size-4" />
@@ -860,7 +880,7 @@ function Stepper({
           type="button"
           aria-label={`Más ${label.toLowerCase()}`}
           disabled={value >= max}
-          onClick={() => onChange(Math.min(max, value + 1))}
+          onClick={() => onChange(Math.min(max, value + step))}
           className="grid h-full w-12 place-items-center text-ink-2 disabled:text-muted/50"
         >
           <Plus className="size-4" />

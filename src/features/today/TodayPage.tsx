@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Delta, Kpi } from '@/components/kpi/Kpi'
 import { Meter } from '@/components/kpi/Meter'
 import { Ticks } from '@/components/kpi/Ticks'
-import { PageHeader } from '@/components/layout/PageHeader'
+import { BrandRow } from '@/components/brand/Brand'
 import { Button } from '@/components/ui/Button'
 import { Badge, Chip, Skeleton } from '@/components/ui/primitives'
 import {
@@ -21,8 +21,9 @@ import {
   useWorkouts,
 } from '@/data/hooks'
 import type { Program, WorkoutFull } from '@/data/rows'
-import { formatNumber, goalProgress, startOfLocalWeek } from '@/domain/training'
+import { formatNumber, goalProgress, isDynamicWorkout, startOfLocalWeek } from '@/domain/training'
 import type { Exercise, ProgramDay, ReadinessLevel, Scan } from '@/domain/types'
+import { resultOf, resultText } from '@/features/dynamic/engine'
 import { useExerciseLookup } from '@/features/exercise/lookup'
 import { mesoWeek, useStartWorkout } from '@/features/session/useStartWorkout'
 import { DayPickerSheet } from '@/features/train/DayPickerSheet'
@@ -57,6 +58,9 @@ import { useNow } from '@/lib/useNow'
 import { dailyWeights, weightEntries, weightSourceLabel } from '@/features/body/weight'
 import { CheckinSheet } from './CheckinSheet'
 import { FoodBlock } from './FoodBlock'
+import { LevelBadge } from '@/features/rewards/LevelBadge'
+import { challengeProgress, challengeText } from '@/features/rewards/text'
+import { useRewards } from '@/features/rewards/useRewards'
 import { StateStrip } from '@/features/state/StateStrip'
 import { useDayStates } from '@/features/state/useDayStates'
 import {
@@ -88,22 +92,29 @@ export function TodayPage() {
 
   return (
     <>
-      <PageHeader
-        large
-        eyebrow={formatLongDate(now)}
-        title={name ? `${greeting(now)}, ${name}` : greeting(now)}
-        subtitle={
-          program && meso && !own
-            ? `${program.name} · ${meso.deload ? 'Semana de descarga' : meso.postponed ? 'Sin descarga: vienes de pocas sesiones' : `Semana ${meso.week} de ${program.mesoWeeks}`}`
-            : undefined
-        }
-      />
+      {/* Only the name of the app and the level stay on scrolling: the greeting is read once. */}
+      <div className="safe-top sticky top-0 z-30 -mx-4 flex items-center justify-between bg-canvas/80 px-4 pb-1.5 backdrop-blur-xl">
+        <BrandRow />
+        <LevelBadge now={now} />
+      </div>
+      <header className="pb-5 pt-4">
+        <div className="spec mb-0.5">{formatLongDate(now)}</div>
+        <h1 className="text-balance break-words font-display text-[38px] font-semibold uppercase leading-[1.02] tracking-[0.04em]">
+          {name ? `${greeting(now)}, ${name}` : greeting(now)}
+        </h1>
+        {program && meso && !own && (
+          <p className="mt-0.5 text-[13px] text-muted">
+            {`${program.name} · ${meso.deload ? 'Semana de descarga' : meso.postponed ? 'Sin descarga: vienes de pocas sesiones' : `Semana ${meso.week} de ${program.mesoWeeks}`}`}
+          </p>
+        )}
+      </header>
       {/* How the body is comes first: it decides how hard today's workout should be. */}
       {states && <StateStrip states={states} />}
       <TodayWorkout program={program} now={now} />
       <BandAlert />
       {!states && <ReadinessBlock />}
       <FoodBlock now={now} bodyweight={latestWeight?.value ?? null} />
+      <ChallengesBlock now={now} />
       <WeekBlock now={now} weeklyTarget={me.weeklyTarget} program={program} own={own} />
       <MusclesBlock now={now} />
       <RecordsBlock now={now} />
@@ -219,6 +230,9 @@ function TodayWorkout({ program, now }: { program: Program | null; now: Date }) 
       </Button>
       <Button variant="secondary" onClick={free}>
         Entreno libre
+      </Button>
+      <Button variant="ghost" className="col-span-2" onClick={() => nav('/dynamic')}>
+        Uno dinámico, contra el reloj
       </Button>
     </div>
   )
@@ -376,15 +390,20 @@ function TodayWorkout({ program, now }: { program: Program | null; now: Date }) 
       >
         Empezar entreno
       </Button>
-      {(program?.days.length ?? 0) + routines.length > 1 && (
-        <button
-          type="button"
-          onClick={() => setPicking(true)}
-          className="spec tap-link mx-auto mt-2 block min-h-11 text-muted"
-        >
-          Hacer otro día
-        </button>
-      )}
+      <div className="mt-2 flex justify-center gap-x-8">
+        {(program?.days.length ?? 0) + routines.length > 1 && (
+          <button
+            type="button"
+            onClick={() => setPicking(true)}
+            className="spec tap-link min-h-11 text-muted"
+          >
+            Hacer otro día
+          </button>
+        )}
+        <Link to="/dynamic" className="spec tap-link flex min-h-11 items-center text-muted">
+          Uno dinámico
+        </Link>
+      </div>
       {picker}
     </Hero>
   )
@@ -392,10 +411,12 @@ function TodayWorkout({ program, now }: { program: Program | null; now: Date }) 
 
 function DoneToday({ workout }: { workout: WorkoutFull }) {
   const sets = useSets().data
-  const work = useMemo(
-    () => (sets ?? []).filter((s) => s.workoutId === workout.id && s.kind !== 'warmup').length,
+  const mine = useMemo(
+    () => (sets ?? []).filter((s) => s.workoutId === workout.id && s.kind !== 'warmup'),
     [sets, workout.id],
   )
+  const work = mine.length
+  const result = isDynamicWorkout(workout) ? resultOf(workout, mine) : null
   const min = workoutMinutes(workout)
   const sessionName = useSessionName()
   return (
@@ -404,7 +425,7 @@ function DoneToday({ workout }: { workout: WorkoutFull }) {
         <HeroTitle>{sessionName(workout)}</HeroTitle>
         <span className="mt-1 block text-[13px] text-muted">
           {min != null ? `${min} min · ` : ''}
-          {work} series · buen trabajo, ahora a recuperar
+          {result ? resultText(result) : `${work} series`} · buen trabajo, ahora a recuperar
         </span>
       </span>
       <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
@@ -535,6 +556,28 @@ function ReadinessBlock() {
 /* ───────────── Esta semana ───────────── */
 
 const WEEK_LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
+
+/** The challenges still open this week, in a line each; gone once the three are done. */
+function ChallengesBlock({ now }: { now: Date }) {
+  const challenges = useRewards(now)?.challenges
+  const open = challenges?.filter((c) => !c.done)
+  if (!challenges || !open?.length) return null
+  return (
+    <Block title="Retos de la semana" link={{ to: '/rewards', label: 'Logros' }}>
+      <ul className="flex flex-col gap-3.5">
+        {open.map((c) => (
+          <li key={`${c.kind}${c.muscle ?? ''}`}>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-[14.5px]">{challengeText(c)}</span>
+              <span className="shrink-0 text-[13px] text-muted">{challengeProgress(c)}</span>
+            </div>
+            <Meter value={c.value} max={c.target} height={4} className="mt-2" />
+          </li>
+        ))}
+      </ul>
+    </Block>
+  )
+}
 
 function WeekBlock({
   now,

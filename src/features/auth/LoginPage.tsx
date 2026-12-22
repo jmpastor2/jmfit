@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
+import { BrandHero } from '@/components/brand/Brand'
 import { Button } from '@/components/ui/Button'
 import { Field, Input } from '@/components/ui/Field'
 import { getSupabase } from '@/lib/supabase'
-import { BrandMark } from './BrandMark'
 import { useSession } from './SessionProvider'
 
 type Mode = 'signin' | 'request'
@@ -84,15 +84,9 @@ export function LoginPage() {
   const requesting = mode === 'request'
   return (
     <div className="safe-top mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-6 pb-10">
-      <div className="mb-12 flex flex-col items-center text-center">
-        <BrandMark className="size-16" />
-        <h1 className="mt-6 font-display text-[34px] font-semibold uppercase tracking-[0.32em] text-ink">
-          Forja
-        </h1>
-        <p className="mt-2 text-[12px] uppercase tracking-[0.28em] text-signal">
-          Entrena con datos
-        </p>
-      </div>
+      <h1 className="mb-12 [@media(max-height:480px)]:mb-6">
+        <BrandHero motion="in" tagline />
+      </h1>
       <form onSubmit={submit} className="flex flex-col gap-4">
         {requesting && (
           <div>

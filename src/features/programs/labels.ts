@@ -1,3 +1,4 @@
+import { techniqueInfo } from '@/domain/training'
 import type { Experience, Goal, Slot } from '@/domain/types'
 
 export const GOAL_LABEL: Record<Goal, string> = {
@@ -50,10 +51,17 @@ export function formatRest(sec: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-/** "4 × 10 · RIR 2 · 2:00" (a range when repMin ≠ repMax: "3 × 8–12"). */
+/**
+ * "4 × 10 · RIR 2 · 2:00" (a range when repMin ≠ repMax: "3 × 8–12"). By time, the range is in
+ * seconds and there is no RIR; a technique takes the place of the RIR, that it goes past.
+ */
 export function formatPrescription(
-  slot: Pick<Slot, 'sets' | 'repMin' | 'repMax' | 'rir' | 'restSec'>,
+  slot: Pick<Slot, 'sets' | 'repMin' | 'repMax' | 'rir' | 'restSec' | 'technique'>,
+  timed = false,
 ): string {
   const reps = slot.repMin === slot.repMax ? `${slot.repMin}` : `${slot.repMin}–${slot.repMax}`
-  return `${slot.sets} × ${reps} · RIR ${slot.rir} · ${formatRest(slot.restSec)}`
+  const rest = formatRest(slot.restSec)
+  if (timed) return `${slot.sets} × ${reps} s · ${rest}`
+  const how = techniqueInfo(slot.technique)?.label ?? `RIR ${slot.rir}`
+  return `${slot.sets} × ${reps} · ${how} · ${rest}`
 }

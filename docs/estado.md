@@ -1,4 +1,4 @@
-# Estado (2026-12-22)
+# Estado (2026-12-23)
 
 Forja 1.0 sustituye a JM Fit v3 (la app vieja queda en el historial de git; su esquema en `legacy/`).
 
@@ -186,6 +186,23 @@ Forja 1.0 sustituye a JM Fit v3 (la app vieja queda en el historial de git; su e
   - **Movimiento**: transiciones de pantalla nativas, hojas arrastrables, barra y avisos (`DESIGN.md`, Movimiento).
   - **Rendimiento** (CPU 4x): la primera visita a una pantalla pinta en 64–100 ms (antes unos 340, con 20 fotogramas en
     blanco); primera pantalla en 384 ms (antes 580). Lo que queda bajo el pliegue, después (`ui/Later.tsx`).
+
+- 2026-12-23 (dinámicos, premios, avisos y marca). Sin migraciones: todo sale de datos que ya había o cabe en el `plan`.
+  - **Ejercicios**: 72 más (224), con 144 vídeos comprobados uno a uno (`content/exercises.more.ts`).
+  - **Dinámicos** (`features/dynamic`, `/dynamic`): circuito, tabata, EMOM, AMRAP y escalera por minutos, zona, material
+    e intensidad. Reloj a pantalla completa con sonido y voz, que sobrevive a cerrar la app (`run.ts`). Se guarda como
+    sesión propia o como final de la abierta (`Slot.dynamic`), y se compara con las veces anteriores del mismo.
+    Sus series no cuentan para récords ni progresión (`paced`), y el peso corporal no suma tonelaje.
+  - **Técnicas** (`domain/training/technique.ts`): pirámide, pirámide inversa, drop set, rest-pause y myo-reps, desde el
+    menú del ejercicio en la sesión o en el editor del programa.
+  - **Contador de repeticiones** (`RepGuide.tsx`): marca el tempo y las cuenta.
+  - **Logros** (`features/rewards`, `/rewards`): puntos, niveles, 12 medallas por escalones y tres retos por semana. No hay
+    tabla: se recalcula del historial, y los retos son deterministas (las cuatro semanas anteriores). Empiezan el 21 dic.
+  - **Avisos** (`lib/sound.ts`): sonidos hechos con Web Audio para oírse en una sala, 3-2-1, voz, pantalla completa al
+    acabar el descanso y pantalla encendida. Ajustes → Descanso y avisos, guardado en el dispositivo.
+  - **Marca**: símbolo, logotipo, iconos y pantallas de arranque nuevos (`DESIGN.md`, Marca). En el iPhone el icono solo
+    cambia al quitar la app de la pantalla de inicio y volver a añadirla.
+  - Sin comprobar en un iPhone real: sonar en modo silencio (`navigator.audioSession`) y pantalla encendida.
 
 ## Pendiente
 

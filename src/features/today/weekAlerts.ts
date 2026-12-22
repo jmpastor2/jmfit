@@ -192,7 +192,7 @@ export interface SessionSkips {
 }
 
 /** Sets that show the exercise was trained: anything but warm-ups, with at least one rep. */
-const isWorkSet = (s: LoggedSet) => s.kind !== 'warmup' && (s.reps ?? 0) >= 1
+const isWorkSet = (s: LoggedSet) => s.paced || (s.kind !== 'warmup' && (s.reps ?? 0) >= 1)
 
 /**
  * Planned slots without a single work set in one session. A skipped slot whose exercise shares a

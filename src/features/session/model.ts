@@ -2,7 +2,17 @@
  * Session model: glue between the logged data and the training engine. Pure functions, so the
  * screen stays a thin view and the rules are testable.
  */
-import { adjustNextSet, recommend, type HistorySession } from '@/domain/training'
+import {
+  adjustNextSet,
+  MINI_REST,
+  minisOf,
+  miniTargets,
+  nextInShape,
+  recommend,
+  shapeWork,
+  techniquesFor,
+  type HistorySession,
+} from '@/domain/training'
 import type {
   Exercise,
   LoggedSet,
@@ -22,7 +32,37 @@ export function planFromDay(day: ProgramDay): Slot[] {
   return day.slots.map((s) => ({ ...s }))
 }
 
+/**
+ * A slot with another exercise in it: the same sets with its own rest. The technique goes if it
+ * does not suit the new one, and the range too when one goes by time and the other does not.
+ */
+export function withExercise(slot: Slot, from: Exercise, to: Exercise): Slot {
+  const next: Slot = { ...slot, exerciseId: to.id, restSec: to.restSec }
+  if (slot.technique && !techniquesFor(to).some((t) => t.id === slot.technique))
+    delete next.technique
+  const kind = (e: Exercise) => (e.timed ? (e.equipment === 'cardio' ? 'cardio' : 'hold') : 'reps')
+  if (kind(from) !== kind(to)) {
+    const { sets, repMin, repMax } = slotFor(to)
+    Object.assign(next, { repMin, repMax }, kind(to) === 'cardio' ? { sets } : null)
+  }
+  return next
+}
+
 export function slotFor(exercise: Exercise, partial: Partial<Slot> = {}): Slot {
+  // By time, `rep` are seconds: a hold, or ten to twenty minutes of a cardio machine.
+  if (exercise.timed) {
+    const cardio = exercise.equipment === 'cardio'
+    return {
+      id: newId(),
+      exerciseId: exercise.id,
+      sets: cardio ? 1 : 3,
+      repMin: cardio ? 600 : 30,
+      repMax: cardio ? 1200 : 60,
+      rir: 2,
+      restSec: exercise.restSec,
+      ...partial,
+    }
+  }
   return {
     id: newId(),
     exerciseId: exercise.id,
@@ -50,7 +90,8 @@ export function historyFor(
   )
   const byWorkout = new Map<string, LoggedSet[]>()
   for (const s of sets) {
-    if (s.exerciseId !== exerciseId || s.kind === 'warmup' || !finished.has(s.workoutId)) continue
+    if (s.exerciseId !== exerciseId || s.kind === 'warmup' || s.paced) continue
+    if (!finished.has(s.workoutId)) continue
     const list = byWorkout.get(s.workoutId)
     if (list) list.push(s)
     else byWorkout.set(s.workoutId, [s])
@@ -91,10 +132,20 @@ export interface ExerciseBlock {
   exercise: Exercise
   recommendation: Recommendation
   rows: RowState[]
-  /** Number of done work sets / planned work sets. */
+  /** Number of done work sets / planned work sets. Short sets of a technique are apart. */
   doneWork: number
   plannedWork: number
+  /** Short sets that follow the last work set (drop set, rest-pause, myo-reps). */
+  doneMinis: number
+  plannedMinis: number
 }
+
+/** Short sets are logged as `drop`: attached to the set before, they are not one more set. */
+export const isMini = (s: Pick<LoggedSet, 'kind'>) => s.kind === 'drop'
+
+/** Nothing left to do in the exercise, short sets included. */
+export const blockDone = (b: ExerciseBlock) =>
+  b.doneWork >= b.plannedWork && b.doneMinis >= b.plannedMinis
 
 /**
  * The rows of one exercise in the session: the engine's warm-ups and work targets, each paired
@@ -111,11 +162,15 @@ export function buildBlock(args: {
   readiness: ReadinessLevel
   bodyweight: number | null
 }): ExerciseBlock {
-  const { index, slot, exercise, history, logged, deload, readiness, bodyweight } = args
+  const { index, slot, exercise, logged, deload, readiness, bodyweight } = args
+  // A deload week is for recovering: no techniques in it.
+  const technique = deload ? undefined : slot.technique
+  const shaped = technique === 'pyramid' || technique === 'reverse'
   const recommendation = recommend({
     slot,
     exercise,
-    history,
+    // A pyramid progresses on its heaviest set: the lighter ones around it say nothing new.
+    history: shaped ? args.history.map(heaviestOnly) : args.history,
     deload,
     readiness,
     ...(bodyweight ? { bodyweight } : {}),
@@ -124,7 +179,8 @@ export function buildBlock(args: {
     .filter((s) => s.exerciseIndex === index)
     .sort((a, b) => a.setIndex - b.setIndex)
   const warm = mine.filter((s) => s.kind === 'warmup')
-  const work = mine.filter((s) => s.kind !== 'warmup')
+  const work = mine.filter((s) => s.kind !== 'warmup' && !isMini(s))
+  const minis = mine.filter(isMini)
 
   const rows: RowState[] = []
   recommendation.warmups.forEach((t, i) => rows.push({ target: t, done: warm[i] ?? null }))
@@ -147,7 +203,7 @@ export function buildBlock(args: {
   )
 
   let previous: LoggedSet | null = null
-  const workTargets = recommendation.work
+  const workTargets = shapeWork(recommendation.work, technique, exercise)
   const count = Math.max(workTargets.length, work.length)
   for (let i = 0; i < count; i++) {
     const planned = workTargets[i] ?? workTargets[workTargets.length - 1]
@@ -164,15 +220,56 @@ export function buildBlock(args: {
     const done = work[i] ?? null
     // The first pending set follows from how the previous one went.
     if (!done && previous) {
-      target = adjustNextSet({
-        target,
-        done: { weight: previous.weight, reps: previous.reps, rir: previous.rir },
-        increment: exercise.increment,
-      })
+      const before = workTargets[i - 1]
+      target =
+        shaped && before
+          ? nextInShape(target, before, previous)
+          : adjustNextSet({
+              target,
+              done: { weight: previous.weight, reps: previous.reps, rir: previous.rir },
+              increment: exercise.increment,
+            })
     }
     rows.push({ target, done })
     if (done) previous = done
     else previous = null
+  }
+
+  // The short sets of the technique, from the last work set (done, or as planned).
+  const plannedMinis = technique && minisOf(technique) ? (slot.minis ?? minisOf(technique)) : 0
+  const lastRow = rows.at(-1)
+  if ((plannedMinis || minis.length) && lastRow) {
+    const lastDone = lastRow.done
+    const targets = miniTargets(
+      technique ?? 'drop',
+      {
+        weight: lastDone ? lastDone.weight : lastRow.target.weight,
+        reps: lastDone?.reps ?? lastRow.target.repMin,
+      },
+      exercise,
+      lastRow.target.setIndex + 1,
+      Math.max(plannedMinis, minis.length),
+    )
+    let from: LoggedSet | null = null
+    targets.forEach((t, i) => {
+      const done = minis[i] ?? null
+      // Each drop follows from the load really used in the one before.
+      const target =
+        !done && from && technique === 'drop'
+          ? {
+              ...t,
+              weight: miniTargets(
+                'drop',
+                { weight: from.weight, reps: from.reps ?? t.repMin },
+                exercise,
+                t.setIndex,
+                1,
+              )[0]!.weight,
+            }
+          : t
+      rows.push({ target, done })
+      if (done) from = done
+    })
   }
 
   return {
@@ -183,7 +280,27 @@ export function buildBlock(args: {
     rows,
     doneWork: work.length,
     plannedWork: workTargets.length,
+    doneMinis: minis.length,
+    plannedMinis,
   }
+}
+
+/** Seconds to rest after a set, by what comes next. */
+export function restAfter(block: ExerciseBlock, set: LoggedSet, ramp = false): number {
+  const { slot } = block
+  // Ramp-up sets before a heavy top set get a little more than a plain warm-up.
+  if (set.kind === 'warmup') return Math.min(ramp ? 90 : 60, slot.restSec)
+  const mini = isMini(set)
+  const minis = block.doneMinis + (mini ? 1 : 0)
+  const lastWork = mini || block.doneWork + 1 >= block.plannedWork
+  if (lastWork && minis < block.plannedMinis && slot.technique)
+    return MINI_REST[slot.technique] ?? slot.restSec
+  return slot.restSec
+}
+
+const heaviestOnly = (h: HistorySession): HistorySession => {
+  const top = Math.max(0, ...h.sets.filter((s) => !isMini(s)).map((s) => s.weight ?? 0))
+  return top > 0 ? { ...h, sets: h.sets.filter((s) => (s.weight ?? 0) >= top) } : h
 }
 
 /** Next set index for an exercise inside the session (warm-ups and work share one sequence). */
@@ -195,7 +312,7 @@ export function nextSetIndex(logged: readonly LoggedSet[], exerciseIndex: number
 /** Work sets of one exercise done in the session, in order (for intra-session numbering). */
 export function workSetsOf(logged: readonly LoggedSet[], exerciseIndex: number): LoggedSet[] {
   return logged
-    .filter((s) => s.exerciseIndex === exerciseIndex && s.kind !== 'warmup')
+    .filter((s) => s.exerciseIndex === exerciseIndex && s.kind !== 'warmup' && !isMini(s))
     .sort((a, b) => a.setIndex - b.setIndex)
 }
 
@@ -221,9 +338,11 @@ export function quickFill(
   logged: readonly LoggedSet[],
   now: Date,
 ): QuickFill | null {
-  const pending = block.rows.filter((r) => !r.done && r.target.kind !== 'warmup')
+  const pending = block.rows.filter((r) => !r.done && r.target.kind === 'work')
   if (!pending.length) return null
-  const lastDone = workSetsOf(logged, block.index).at(-1) ?? null
+  // Every set of a pyramid is different: none is a copy of the one before.
+  const varied = block.slot.technique === 'pyramid' || block.slot.technique === 'reverse'
+  const lastDone = varied ? null : (workSetsOf(logged, block.index).at(-1) ?? null)
   const ex = block.exercise
   // Each pending set: a copy of the last one done, or its own prescription (7-6-6-6 stays so).
   let values: { weight: number | null; reps: number | null; rir: number | null }[]

@@ -195,6 +195,7 @@ export const PR_LABEL: Record<PersonalRecord['kind'], string> = {
 
 /** «112,5 kg», «12 reps con 80 kg»… */
 export function prValue(pr: PersonalRecord, fmt: (n: number) => string): string {
-  if (pr.kind === 'reps') return `${pr.value} reps con ${fmt(pr.atWeight ?? 0)} kg`
+  if (pr.kind === 'reps')
+    return pr.atWeight ? `${pr.value} reps con ${fmt(pr.atWeight)} kg` : `${pr.value} reps`
   return `${fmt(pr.value)} kg`
 }

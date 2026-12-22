@@ -20,8 +20,10 @@ import {
   useWorkouts,
 } from '@/data/hooks'
 import type { WorkoutFull } from '@/data/rows'
-import { formatNumber, tonnage } from '@/domain/training'
+import { formatNumber, isDynamicWorkout, tonnage } from '@/domain/training'
 import type { Exercise, LoggedSet, PersonalRecord, Slot } from '@/domain/types'
+import { DynamicBlock } from '@/features/dynamic/DynamicBlock'
+import { planOfWorkout } from '@/features/dynamic/engine'
 import { useExerciseLookup } from '@/features/exercise/lookup'
 import { newId, slotFor } from '@/features/session/model'
 import { mesoWeek } from '@/features/session/useStartWorkout'
@@ -118,7 +120,13 @@ function WorkoutDetail({ workout }: { workout: WorkoutFull }) {
   const min = workoutMinutes(workout)
   const started = new Date(workout.startedAt)
 
+  const again = planOfWorkout(workout, mine)
   const repeat = async () => {
+    // One led by the clock starts from its own screen, with the same exercises.
+    if (again && isDynamicWorkout(workout)) {
+      nav('/dynamic', { state: { plan: again } })
+      return
+    }
     if (active) {
       toast('Ya tienes una sesión en curso')
       nav('/session')
@@ -126,7 +134,9 @@ function WorkoutDetail({ workout }: { workout: WorkoutFull }) {
     }
     // Imported sessions have no plan: rebuild one from what was done.
     const plan: Slot[] = workout.plan.length
-      ? workout.plan.map((s) => ({ ...s, id: newId() }))
+      ? workout.plan
+          .filter((s) => !s.dynamic)
+          .map(({ minis: _done, ...s }) => ({ ...s, id: newId() }))
       : groups.map((g) =>
           slotFor(g.exercise, {
             sets: Math.max(1, g.sets.filter((s) => s.kind !== 'warmup').length),
@@ -189,6 +199,11 @@ function WorkoutDetail({ workout }: { workout: WorkoutFull }) {
         </p>
       )}
 
+      {again && (
+        <div className="mb-5">
+          <DynamicBlock plan={workout.plan} sets={mine} />
+        </div>
+      )}
       {groups.length ? (
         <ol className="flex flex-col">
           {groups.map((g) => (
@@ -204,6 +219,7 @@ function WorkoutDetail({ workout }: { workout: WorkoutFull }) {
                   <SetRow
                     key={s.id}
                     set={s}
+                    timed={Boolean(g.exercise.timed)}
                     label={setLabel(g.sets, i)}
                     prs={prs.get(s.id) ?? []}
                     onEdit={() => setEditing(s)}
@@ -282,18 +298,56 @@ function setLabel(sets: LoggedSet[], i: number): string {
   const s = sets[i]!
   if (s.kind === 'warmup')
     return `C${sets.slice(0, i + 1).filter((x) => x.kind === 'warmup').length}`
-  return String(sets.slice(0, i + 1).filter((x) => x.kind !== 'warmup').length)
+  if (s.kind === 'drop') return `+${sets.slice(0, i + 1).filter((x) => x.kind === 'drop').length}`
+  return String(sets.slice(0, i + 1).filter((x) => x.kind !== 'warmup' && x.kind !== 'drop').length)
+}
+
+/** What a set was: «60 kg × 8», «40 s», «12 reps»; by time and with nobody counting, «Hecha». */
+function SetAmount({ set, timed }: { set: LoggedSet; timed: boolean }) {
+  const unit = (u: string) => (
+    <span className="ml-1 font-sans text-[12px] font-medium text-muted">{u}</span>
+  )
+  if (timed || !set.weight) {
+    if (set.reps == null) return <span className="font-sans text-[14px] font-medium">Hecha</span>
+    return (
+      <>
+        {set.weight ? (
+          <>
+            {kg(set.weight)}
+            {unit('kg')}
+            <span className="mx-2 text-muted">×</span>
+          </>
+        ) : null}
+        {set.reps}
+        {unit(timed ? 's' : 'reps')}
+      </>
+    )
+  }
+  return (
+    <>
+      {kg(set.weight)}
+      {unit('kg')}
+      {set.reps != null && (
+        <>
+          <span className="mx-2 text-muted">×</span>
+          {set.reps}
+        </>
+      )}
+    </>
+  )
 }
 
 const KIND_TAG: Partial<Record<LoggedSet['kind'], string>> = { drop: 'Drop', failure: 'Fallo' }
 
 function SetRow({
   set,
+  timed,
   label,
   prs,
   onEdit,
 }: {
   set: LoggedSet
+  timed: boolean
   label: string
   prs: PersonalRecord[]
   onEdit: () => void
@@ -315,10 +369,7 @@ function SetRow({
           {label}
         </span>
         <span className="readout flex-1 text-[19px] font-semibold">
-          {kg(set.weight)}
-          <span className="ml-1 font-sans text-[12px] font-medium text-muted">kg</span>
-          <span className="mx-2 text-muted">×</span>
-          {set.reps ?? '—'}
+          <SetAmount set={set} timed={timed} />
           {KIND_TAG[set.kind] && (
             <span className="ml-2 font-sans text-[11.5px] font-medium text-muted">
               {KIND_TAG[set.kind]}
@@ -391,7 +442,7 @@ function EditSetForm({
           <Button
             block
             size="lg"
-            disabled={invalid || r == null}
+            disabled={invalid || (r == null && !set?.paced)}
             onClick={() =>
               set && void onSave({ ...set, weight: w, reps: r, rir: warm ? null : ri })
             }

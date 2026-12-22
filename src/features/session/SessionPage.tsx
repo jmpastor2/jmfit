@@ -1,20 +1,9 @@
 import { clsx } from 'clsx'
-import {
-  Check,
-  ChevronDown,
-  ChevronLeft,
-  Minus,
-  MoreHorizontal,
-  PlayCircle,
-  Plus,
-  Pencil,
-} from 'lucide-react'
+import { ChevronLeft, Plus, Timer } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
-import { Sheet } from '@/components/ui/Sheet'
 import { useToast } from '@/components/ui/Toast'
-import { MUSCLE_LABEL } from '@/content/exercises'
 import {
   queued,
   useActiveProgram,
@@ -26,30 +15,38 @@ import {
   useWorkouts,
 } from '@/data/hooks'
 import type { WorkoutFull } from '@/data/rows'
-import { detectPRs, discsPerSide, estimate1RM, formatNumber, loadModel } from '@/domain/training'
-import type { Exercise, LoggedSet, PersonalRecord, SetKind, SetTarget } from '@/domain/types'
+import { detectPRs, formatNumber } from '@/domain/training'
+import type { Exercise, LoggedSet, PersonalRecord, SetTechnique, Slot } from '@/domain/types'
+import { DynamicBlock } from '@/features/dynamic/DynamicBlock'
 import { ExercisePicker } from '@/features/exercise/ExercisePicker'
 import { useExerciseLookup } from '@/features/exercise/lookup'
-import { TechniqueSheet } from '@/features/exercise/TechniqueSheet'
 import { useReadiness } from '@/features/today/useReadiness'
+import { buzz } from '@/lib/sound'
 import { useNow } from '@/lib/useNow'
-import { EditSetSheet } from './EditSetSheet'
+import { useWakeLock } from '@/lib/wakeLock'
+import type { SetValues } from './ActiveSet'
+import { ExerciseCard } from './ExerciseCard'
 import { FinishSheet } from './FinishSheet'
 import { QuickCheckin } from './QuickCheckin'
 import {
+  blockDone,
   buildBlock,
   historyFor,
+  isMini,
   newId,
   nextSetIndex,
+  quickFill,
+  restAfter,
   slotFor,
+  withExercise,
   type ExerciseBlock,
   type RowState,
-  quickFill,
-  type QuickFill,
 } from './model'
+import { RecordBurst, type Burst } from './RecordBurst'
 import { RestPanel } from './RestPanel'
-import { fmtClock, restTimer } from './restTimer'
-import { saveDraft, saveFocus, savedDraft, savedFocus } from './sessionUi'
+import { fmtClock, restTimer, type RestState } from './restTimer'
+import { saveDraft, saveFocus, savedFocus } from './sessionUi'
+import { targetText } from './setText'
 
 /**
  * Keep the set to do in view, between the sticky header and the rest panel docked at the
@@ -82,8 +79,6 @@ const NO_WORKOUTS: WorkoutFull[] = []
 /** Event-time clock (sets are stamped when logged, never during render). */
 const nowIso = () => new Date().toISOString()
 const nowDate = () => new Date()
-
-const kg = (n: number | null | undefined) => (n == null ? '—' : formatNumber(n))
 
 export function SessionPage() {
   const workout = useActiveWorkout()
@@ -124,24 +119,29 @@ function Session({ workout }: { workout: WorkoutFull }) {
   const renderNow = useNow(60_000)
   const { save: saveProgram } = useProgramActions()
 
+  useWakeLock(true)
+
   const logged = useMemo(() => sets.filter((s) => s.workoutId === workout.id), [sets, workout.id])
 
+  const blockAt = useCallback(
+    (slot: Slot, index: number, done: readonly LoggedSet[]) => {
+      const exercise = lookup(slot.exerciseId)
+      return buildBlock({
+        index,
+        slot,
+        exercise,
+        history: historyFor(exercise.id, sets, workouts, workout.id),
+        logged: done,
+        deload: workout.deload,
+        readiness: readiness.level,
+        bodyweight: workout.bodyweight,
+      })
+    },
+    [workout, lookup, sets, workouts, readiness.level],
+  )
   const blocks = useMemo(
-    () =>
-      workout.plan.map((slot, index) => {
-        const exercise = lookup(slot.exerciseId)
-        return buildBlock({
-          index,
-          slot,
-          exercise,
-          history: historyFor(exercise.id, sets, workouts, workout.id),
-          logged,
-          deload: workout.deload,
-          readiness: readiness.level,
-          bodyweight: workout.bodyweight,
-        })
-      }),
-    [workout, lookup, sets, workouts, logged, readiness.level],
+    () => workout.plan.map((slot, index) => blockAt(slot, index, logged)),
+    [workout.plan, blockAt, logged],
   )
 
   const inSession = useMemo(() => new Set(workout.plan.map((s) => s.exerciseId)), [workout.plan])
@@ -149,7 +149,7 @@ function Session({ workout }: { workout: WorkoutFull }) {
     // Back in the app (or reopened after the phone closed it): the exercise that was open.
     const saved = savedFocus(workout.id)
     if (saved !== undefined && (saved === null || saved < blocks.length)) return saved
-    const firstOpen = blocks.findIndex((b) => b.doneWork < b.plannedWork)
+    const firstOpen = blocks.findIndex((b) => !blockDone(b))
     return firstOpen === -1 ? null : firstOpen
   })
 
@@ -208,6 +208,8 @@ function Session({ workout }: { workout: WorkoutFull }) {
   const [finishing, setFinishing] = useState(false)
   // The set just logged (and whether it broke a record): its row flashes once.
   const [fresh, setFresh] = useState<{ id: string; pr: boolean } | null>(null)
+  const [burst, setBurst] = useState<Burst | null>(null)
+  const endBurst = useCallback(() => setBurst(null), [])
 
   const prior = (exerciseId: string, excludeId: string) =>
     sets.filter((s) => s.exerciseId === exerciseId && s.id !== excludeId)
@@ -226,48 +228,69 @@ function Session({ workout }: { workout: WorkoutFull }) {
       doneAt: nowIso(),
     }
     const prs = set.kind === 'warmup' ? [] : detectPRs(set, prior(set.exerciseId, set.id))
-    const isLastWork = set.kind !== 'warmup' && block.doneWork + 1 >= block.plannedWork
-    // Ramp-up sets before a heavy top set get a little more than a plain warm-up.
-    const rest =
-      set.kind === 'warmup'
-        ? Math.min(values.ramp ? 90 : 60, block.slot.restSec)
-        : block.slot.restSec
+    // The exercise as it stands with this set in: what is next, and with how much.
+    const after = blockAt(block.slot, block.index, [...logged, set])
+    const finished = blockDone(after)
+    const pendingMinis = after.doneWork >= after.plannedWork && !finished
     // Superset: go straight to the partner exercise; the rest comes after the partner's set.
     const partner =
-      set.kind !== 'warmup' && block.slot.superset
+      set.kind !== 'warmup' && block.slot.superset && !pendingMinis
         ? blocks.find(
             (b) =>
               b.index !== block.index &&
               b.slot.superset === block.slot.superset &&
               b.doneWork < b.plannedWork &&
-              b.doneWork <= block.doneWork,
+              b.doneWork < after.doneWork,
           )
         : undefined
     saveDraft(workout.id, null)
     setFresh({ id: set.id, pr: prs.length > 0 })
-    navigator.vibrate?.(prs.length ? [15, 40, 30] : 12)
+    buzz(prs.length ? [15, 40, 30] : 12)
+    if (prs.length) setBurst({ ...prBurst(prs[0]!), exercise: block.exercise.name })
     if (partner) {
       restTimer.stop()
       setFocus(partner.index)
-      if (prs.length) toast(prMessage(prs[0]!), 'success')
       queued(saveSets([set]))
       return
     }
-    if (!(isLastWork && block.index === blocks.length - 1)) {
-      restTimer.start(
-        rest,
-        isLastWork ? siguienteLabel(blocks, block.index, lookup) : block.exercise.name,
-      )
-    }
     // On to the next exercise. With none left (the last one, a free session) this card stays
     // open with «Añadir serie» at hand, instead of folding the screen away under the thumb.
-    if (isLastWork) {
-      const next = blocks.findIndex((b, i) => i > block.index && b.doneWork < b.plannedWork)
-      if (next !== -1) setFocus(next)
-    }
-    if (prs.length) toast(prMessage(prs[0]!), 'success')
+    const next = finished ? blocks.find((b) => b.index > block.index && !blockDone(b)) : after
+    const rest = restAfter(block, set, values.ramp)
+    if (next && rest > 0)
+      restTimer.start(
+        rest,
+        next === after ? block.exercise.name : `Siguiente: ${next.exercise.name}`,
+        comingUp(next),
+      )
+    else restTimer.stop()
+    if (finished && next) setFocus(next.index)
     holdActiveSet()
     queued(saveSets([set]))
+  }
+
+  /** The short sets of a technique ended before the usual number: the exercise is done. */
+  const endMinis = (block: ExerciseBlock) => {
+    const plan = workout.plan.map((s, i) =>
+      i === block.index ? { ...s, minis: block.doneMinis } : s,
+    )
+    restTimer.stop()
+    const next = blocks.find((b) => b.index > block.index && !blockDone(b))
+    if (next) {
+      restTimer.start(block.slot.restSec, `Siguiente: ${next.exercise.name}`, comingUp(next))
+      setFocus(next.index)
+    }
+    queued(saveWorkout({ ...workout, plan }))
+  }
+
+  const setTechnique = (index: number, technique: SetTechnique | undefined) => {
+    const plan = workout.plan.map((s, i) => {
+      if (i !== index) return s
+      const { technique: _old, minis: _done, ...rest } = s
+      return technique ? { ...rest, technique } : rest
+    })
+    saveDraft(workout.id, null)
+    queued(saveWorkout({ ...workout, plan }))
   }
 
   const addExercise = async (e: Exercise) => {
@@ -296,9 +319,7 @@ function Session({ workout }: { workout: WorkoutFull }) {
                   ? d
                   : {
                       ...d,
-                      slots: d.slots.map((s) =>
-                        s.id === slotId ? { ...s, exerciseId: to.id, restSec: to.restSec } : s,
-                      ),
+                      slots: d.slots.map((s) => (s.id === slotId ? withExercise(s, from, to) : s)),
                     },
               ),
             }),
@@ -312,14 +333,13 @@ function Session({ workout }: { workout: WorkoutFull }) {
   const swapExercise = async (index: number, e: Exercise) => {
     const slot = workout.plan[index]
     if (!slot) return
-    offerProgramSwap(slot.id, lookup(slot.exerciseId), e)
+    const from = lookup(slot.exerciseId)
+    offerProgramSwap(slot.id, from, e)
     const mine = logged.filter((s) => s.exerciseIndex === index)
-    const doneWork = mine.filter((s) => s.kind !== 'warmup').length
+    const doneWork = mine.filter((s) => s.kind !== 'warmup' && !isMini(s)).length
     if (doneWork === 0) {
       // Nothing but warm-ups (or nothing): swap in place; those warm-ups were for the old one.
-      const plan = workout.plan.map((s, i) =>
-        i === index ? { ...s, exerciseId: e.id, restSec: e.restSec } : s,
-      )
+      const plan = workout.plan.map((s, i) => (i === index ? withExercise(s, from, e) : s))
       // Queued together, sent in this order; the screen does not wait for the network.
       queued(saveWorkout({ ...workout, plan }))
       queued(deleteSets(mine.map((s) => s.id)))
@@ -329,10 +349,8 @@ function Session({ workout }: { workout: WorkoutFull }) {
     // right after it with the sets that were left, and later exercises move down one place.
     const kept = { ...slot, sets: doneWork }
     const replacement = {
-      ...slot,
+      ...withExercise(slot, from, e),
       id: newId(),
-      exerciseId: e.id,
-      restSec: e.restSec,
       sets: Math.max(1, slot.sets - doneWork),
     }
     const plan = [
@@ -353,10 +371,12 @@ function Session({ workout }: { workout: WorkoutFull }) {
   const fillRemaining = async (block: ExerciseBlock) => {
     const q = quickFill(block, workout.id, logged, nowDate())
     if (!q) return
-    const next = blocks.findIndex((b, i) => i > block.index && b.doneWork < b.plannedWork)
-    if (next !== -1) setFocus(next)
+    const next = block.plannedMinis
+      ? undefined
+      : blocks.find((b) => b.index > block.index && !blockDone(b))
+    if (next) setFocus(next.index)
     const prs = q.sets.flatMap((s) => detectPRs(s, prior(s.exerciseId, s.id)))
-    if (prs.length) toast(prMessage(prs[0]!), 'success')
+    if (prs.length) setBurst({ ...prBurst(prs[0]!), exercise: block.exercise.name })
     queued(saveSets(q.sets))
   }
 
@@ -378,16 +398,28 @@ function Session({ workout }: { workout: WorkoutFull }) {
     queued(saveSets(moved))
   }
 
-  const doneSets = logged.filter((s) => s.kind !== 'warmup').length
-  const plannedSets = blocks.reduce((a, b) => a + b.plannedWork, 0)
+  /** The dynamic part goes as a whole: its exercises are one thing, done to one clock. */
+  const removeDynamic = () => {
+    const kept = workout.plan.flatMap((s, i) => (s.dynamic ? [] : [i]))
+    const ids = logged.filter((s) => workout.plan[s.exerciseIndex]?.dynamic).map((s) => s.id)
+    const moved = logged
+      .filter(
+        (s) => kept.includes(s.exerciseIndex) && kept.indexOf(s.exerciseIndex) !== s.exerciseIndex,
+      )
+      .map((s) => ({ ...s, exerciseIndex: kept.indexOf(s.exerciseIndex) }))
+    setFocus(null)
+    queued(saveWorkout({ ...workout, plan: workout.plan.filter((s) => !s.dynamic) }))
+    queued(deleteSets(ids))
+    if (moved.length) queued(saveSets(moved))
+  }
 
   return (
     // Scroll anchoring off: the focus change above keeps the place by hand, on every browser.
     <div className="min-h-dvh pb-[60vh] [overflow-anchor:none]">
       <SessionHeader
         workout={workout}
-        done={doneSets}
-        planned={plannedSets}
+        blocks={blocks}
+        focus={focus}
         onBack={() => nav('/')}
         onFinish={() => setFinishing(true)}
       />
@@ -405,28 +437,42 @@ function Session({ workout }: { workout: WorkoutFull }) {
           </p>
         )}
         <ol className="flex flex-col gap-3">
-          {blocks.map((b) => (
-            <ExerciseCard
-              key={`${b.index}-${b.exercise.id}`}
-              block={b}
-              workoutId={workout.id}
-              fresh={fresh}
-              total={blocks.length}
-              open={focus === b.index}
-              onToggle={() => setFocus(focus === b.index ? null : b.index, b.index)}
-              onLog={(row, v) => logSet(b, row, v)}
-              onSwap={() => setPicker({ mode: 'swap', index: b.index })}
-              onAddSet={() => addSet(b.index)}
-              onRemove={() => removeExercise(b.index)}
-              onEditSet={async (set) => queued(saveSets([set]))}
-              quick={quickFill(b, workout.id, logged, renderNow)}
-              onQuick={() => fillRemaining(b)}
-              onDeleteSet={async (set) => queued(deleteSets([set.id]))}
-              barKg={me.barKg}
-              plates={me.platesKg}
-              allSets={sets}
-            />
-          ))}
+          {blocks.map((b) =>
+            b.slot.dynamic ? (
+              // One card for all of it, where it starts.
+              !blocks[b.index - 1]?.slot.dynamic && (
+                <DynamicBlock
+                  key="dynamic"
+                  plan={workout.plan}
+                  sets={logged}
+                  onRemove={removeDynamic}
+                />
+              )
+            ) : (
+              <ExerciseCard
+                key={`${b.index}-${b.exercise.id}`}
+                block={b}
+                workoutId={workout.id}
+                fresh={fresh}
+                total={blocks.length}
+                open={focus === b.index}
+                onToggle={() => setFocus(focus === b.index ? null : b.index, b.index)}
+                onLog={(row, v) => logSet(b, row, v)}
+                onSwap={() => setPicker({ mode: 'swap', index: b.index })}
+                onAddSet={() => addSet(b.index)}
+                onRemove={() => removeExercise(b.index)}
+                onTechnique={(t) => setTechnique(b.index, t)}
+                onEndMinis={() => endMinis(b)}
+                onEditSet={async (set) => queued(saveSets([set]))}
+                quick={quickFill(b, workout.id, logged, renderNow)}
+                onQuick={() => fillRemaining(b)}
+                onDeleteSet={async (set) => queued(deleteSets([set.id]))}
+                barKg={me.barKg}
+                plates={me.platesKg}
+                allSets={sets}
+              />
+            ),
+          )}
         </ol>
         {!blocks.length && (
           <p className="py-10 text-center text-[14px] text-muted">
@@ -442,12 +488,22 @@ function Session({ workout }: { workout: WorkoutFull }) {
         >
           Añadir ejercicio
         </Button>
+        <Button
+          variant="ghost"
+          block
+          className="mt-1"
+          leading={<Timer className="size-4" />}
+          onClick={() => nav('/dynamic')}
+        >
+          Acabar con un final dinámico
+        </Button>
         <Button block size="lg" className="mt-3" onClick={() => setFinishing(true)}>
           Terminar entreno
         </Button>
       </div>
 
-      <RestPanel sound={me.restSound} />
+      <RestPanel />
+      <RecordBurst burst={burst} onEnd={endBurst} />
 
       <ExercisePicker
         open={picker !== null}
@@ -478,35 +534,45 @@ function Session({ workout }: { workout: WorkoutFull }) {
   )
 }
 
-function siguienteLabel(
-  blocks: ExerciseBlock[],
-  index: number,
-  lookup: (id: string) => Exercise,
-): string {
-  const next = blocks.find((b, i) => i > index && b.doneWork < b.plannedWork)
-  return next ? `Siguiente: ${lookup(next.exercise.id).name}` : 'Descanso'
+/** The next set of an exercise, for the end of the rest: «Serie 3», «60 kg × 8–10 · RIR 2». */
+function comingUp(b: ExerciseBlock): NonNullable<RestState['next']> | undefined {
+  const row = b.rows.find((r) => !r.done)
+  if (!row) return undefined
+  const { kind } = row.target
+  const n = b.rows.filter((r) => r.target.kind === kind).indexOf(row) + 1
+  const title = kind === 'warmup' ? `Calentamiento ${n}` : kind === 'drop' ? 'Sigue' : `Serie ${n}`
+  return {
+    title,
+    target: kind === 'drop' ? 'Las que salgan' : targetText(row.target, b.exercise.timed),
+  }
 }
 
-function prMessage(pr: PersonalRecord): string {
+function prBurst(pr: PersonalRecord): Omit<Burst, 'exercise'> {
   const v = formatNumber(pr.value)
-  if (pr.kind === 'e1rm') return `Récord: 1RM estimado ${v} kg`
-  if (pr.kind === 'weight') return `Récord de peso: ${v} kg`
-  if (pr.kind === 'reps') return `Récord: ${v} reps con ${formatNumber(pr.atWeight ?? 0)} kg`
-  return `Récord de volumen: ${v} kg`
+  const id = pr.setId
+  if (pr.kind === 'e1rm') return { id, title: 'Récord · 1RM estimado', value: `${v} kg` }
+  if (pr.kind === 'weight') return { id, title: 'Récord de peso', value: `${v} kg` }
+  if (pr.kind === 'reps')
+    return {
+      id,
+      title: pr.atWeight ? `Récord con ${formatNumber(pr.atWeight)} kg` : 'Récord de repeticiones',
+      value: `${v} reps`,
+    }
+  return { id, title: 'Récord de volumen', value: `${v} kg` }
 }
 
 /* ───────────── Header ───────────── */
 
 function SessionHeader({
   workout,
-  done,
-  planned,
+  blocks,
+  focus,
   onBack,
   onFinish,
 }: {
   workout: WorkoutFull
-  done: number
-  planned: number
+  blocks: readonly ExerciseBlock[]
+  focus: number | null
   onBack: () => void
   onFinish: () => void
 }) {
@@ -541,671 +607,28 @@ function SessionHeader({
           Terminar
         </button>
       </div>
-      <div className="h-[2px] w-full bg-panel-3">
-        <div
-          className="h-full bg-gold transition-[width] duration-500"
-          style={{ width: `${planned ? Math.min(100, (done / planned) * 100) : 0}%` }}
-        />
+      <div className="flex h-[3px] w-full gap-[3px]" aria-hidden>
+        {/* One stretch per exercise, as long as its sets: how far along, and in which one. */}
+        {blocks.map((b) => {
+          const all = b.plannedWork + b.plannedMinis
+          const done = Math.min(1, all ? (b.doneWork + b.doneMinis) / all : 1)
+          return (
+            <span
+              key={b.index}
+              className={clsx(
+                'relative overflow-hidden transition-colors duration-300',
+                focus === b.index ? 'bg-line-strong' : 'bg-panel-3',
+              )}
+              style={{ flex: Math.max(1, all) }}
+            >
+              <span
+                className="absolute inset-0 origin-left bg-gold transition-transform duration-500 ease-out"
+                style={{ transform: `scaleX(${done})` }}
+              />
+            </span>
+          )
+        })}
       </div>
     </header>
-  )
-}
-
-/* ───────────── Exercise card ───────────── */
-
-interface SetValues {
-  weight: number | null
-  reps: number | null
-  rir: number | null
-  /** Marked as a ramp-up set: logged as a warm-up, does not use up a work set. */
-  ramp?: boolean
-}
-
-function ExerciseCard({
-  block,
-  workoutId,
-  fresh,
-  total,
-  open,
-  onToggle,
-  onLog,
-  onSwap,
-  onAddSet,
-  onRemove,
-  onEditSet,
-  onDeleteSet,
-  quick,
-  onQuick,
-  barKg,
-  plates,
-  allSets,
-}: {
-  block: ExerciseBlock
-  workoutId: string
-  fresh: { id: string; pr: boolean } | null
-  total: number
-  open: boolean
-  onToggle: () => void
-  onLog: (row: RowState, v: SetValues) => Promise<void>
-  onSwap: () => void
-  onAddSet: () => void
-  onRemove: () => void
-  onEditSet: (set: LoggedSet) => Promise<void>
-  onDeleteSet: (set: LoggedSet) => Promise<void>
-  quick: QuickFill | null
-  onQuick: () => Promise<void>
-  barKg: number
-  plates: number[]
-  allSets: LoggedSet[]
-}) {
-  const { exercise, recommendation, rows, doneWork, plannedWork } = block
-  const [technique, setTechnique] = useState(false)
-  const [menu, setMenu] = useState(false)
-  const [editing, setEditing] = useState<{ set: LoggedSet; label: string } | null>(null)
-  const complete = plannedWork > 0 && doneWork >= plannedWork
-  const activeRow = rows.findIndex((r) => !r.done)
-  const best = useMemo(() => {
-    let top: { e: number; w: number; r: number } | null = null
-    for (const s of allSets) {
-      if (s.exerciseId !== exercise.id || s.kind === 'warmup' || s.weight == null || !s.reps)
-        continue
-      const e = estimate1RM(s.weight, s.reps, s.rir ?? 0)
-      if (e != null && (!top || e > top.e)) top = { e, w: s.weight, r: s.reps }
-    }
-    return top
-  }, [allSets, exercise.id])
-
-  return (
-    <li
-      data-card={block.index}
-      className={clsx('card overflow-hidden', open && 'border-line-strong')}
-    >
-      <button
-        type="button"
-        onClick={onToggle}
-        className="flex w-full items-center gap-3 p-4 text-left"
-      >
-        <span
-          className={clsx(
-            'readout w-7 shrink-0 text-[20px] font-semibold',
-            complete ? 'text-gold' : 'text-muted',
-          )}
-        >
-          {complete ? (
-            <Check className="size-5" strokeWidth={2.5} />
-          ) : (
-            String(block.index + 1).padStart(2, '0')
-          )}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-display text-[19px] font-semibold uppercase leading-tight tracking-[0.04em]">
-            {exercise.name}
-          </span>
-          <span className="block text-[12.5px] text-muted">
-            {doneWork}/{plannedWork} series ·{' '}
-            {block.slot.repMin === block.slot.repMax
-              ? block.slot.repMin
-              : `${block.slot.repMin}–${block.slot.repMax}`}{' '}
-            {exercise.timed ? 's' : 'reps'}
-            {exercise.primary[0] ? ` · ${MUSCLE_LABEL[exercise.primary[0]]}` : ''}
-          </span>
-        </span>
-        <ChevronDown
-          className={clsx('size-5 shrink-0 text-muted transition', open && 'rotate-180')}
-        />
-      </button>
-
-      {open && (
-        <div className="page-in border-t border-line px-4 pb-4 pt-3">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <span className="spec">
-              {block.index + 1} de {total}
-            </span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setTechnique(true)}
-                className="flex h-11 items-center gap-1.5 px-2 text-[13px] font-semibold text-gold"
-              >
-                <PlayCircle className="size-[18px]" /> Técnica
-              </button>
-              <button
-                type="button"
-                onClick={() => setMenu(true)}
-                aria-label="Opciones del ejercicio"
-                className="grid size-11 place-items-center text-ink-2"
-              >
-                <MoreHorizontal className="size-5" />
-              </button>
-            </div>
-          </div>
-
-          <p className="border-l-2 border-gold pl-3 text-[14px] leading-snug text-ink">
-            {exercise.timed
-              ? `Aguanta ${block.slot.repMin === block.slot.repMax ? block.slot.repMin : `${block.slot.repMin}–${block.slot.repMax}`} s con buena técnica. Cuando llegues con margen en todas las series, súbelo 5–10 s.`
-              : recommendation.message}
-          </p>
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-muted">
-            {recommendation.last && (
-              <span>
-                Última vez:{' '}
-                <span className="text-ink-2">
-                  {recommendation.last.sets
-                    .map((s) => `${kg(s.weight)}×${s.reps ?? '—'}`)
-                    .join(' · ')}
-                </span>
-              </span>
-            )}
-            {best && (
-              <span>
-                Mejor:{' '}
-                <span className="text-ink-2">
-                  {kg(best.w)} kg × {best.r}
-                </span>{' '}
-                · 1RM ≈{' '}
-                <span className="text-gold">{formatNumber(Math.round(best.e * 2) / 2)} kg</span>
-              </span>
-            )}
-          </div>
-
-          <ul className="mt-4 flex flex-col">
-            {rows.map((row, i) =>
-              i === activeRow ? (
-                <ActiveSet
-                  // A new target (the engine adjusted it after the last set) remounts the fields.
-                  key={`a-${i}-${row.target.weight}-${row.target.repMin}-${row.target.rir}`}
-                  row={row}
-                  label={rowLabel(rows, i)}
-                  exercise={exercise}
-                  workoutId={workoutId}
-                  draftAt={`${block.index}:${exercise.id}:${i}`}
-                  onLog={(v) => onLog(row, v)}
-                  barKg={barKg}
-                  plates={plates}
-                />
-              ) : (
-                <SetLine
-                  key={`s-${i}`}
-                  row={row}
-                  label={rowLabel(rows, i)}
-                  timed={Boolean(exercise.timed)}
-                  flash={row.done?.id === fresh?.id ? (fresh?.pr ? 'pr' : 'set') : null}
-                  onEdit={(set) => setEditing({ set, label: rowLabel(rows, i) })}
-                />
-              ),
-            )}
-          </ul>
-          {activeRow === -1 ? (
-            <button type="button" onClick={onAddSet} className="spec tap-link mt-3 block text-gold">
-              + Añadir serie
-            </button>
-          ) : (
-            quick && (
-              <button
-                type="button"
-                onClick={() => void onQuick()}
-                className="mt-2 flex min-h-11 w-full items-center justify-between gap-3 text-left"
-              >
-                <span className="text-[13px] text-ink-2">
-                  {quick.source === 'last'
-                    ? 'Registrar las que quedan igual que la última'
-                    : 'Registrar todas según el objetivo'}
-                </span>
-                <span className="readout shrink-0 text-[16px] font-semibold text-gold">
-                  {quick.summary}
-                </span>
-              </button>
-            )
-          )}
-        </div>
-      )}
-
-      <TechniqueSheet exercise={exercise} open={technique} onClose={() => setTechnique(false)} />
-      <EditSetSheet
-        set={editing?.set ?? null}
-        label={editing?.label ?? ''}
-        exercise={exercise}
-        onClose={() => setEditing(null)}
-        onSave={onEditSet}
-        onDelete={onDeleteSet}
-      />
-      <Sheet open={menu} onClose={() => setMenu(false)} title={exercise.name}>
-        <div className="flex flex-col gap-2 pb-2">
-          <Button
-            variant="secondary"
-            block
-            onClick={() => {
-              setMenu(false)
-              onSwap()
-            }}
-          >
-            Cambiar ejercicio
-          </Button>
-          <Button
-            variant="secondary"
-            block
-            onClick={() => {
-              setMenu(false)
-              onAddSet()
-            }}
-          >
-            Añadir una serie
-          </Button>
-          <Button
-            variant="danger"
-            block
-            onClick={() => {
-              setMenu(false)
-              onRemove()
-            }}
-          >
-            Quitar de la sesión
-          </Button>
-        </div>
-      </Sheet>
-    </li>
-  )
-}
-
-function rowLabel(rows: RowState[], i: number): string {
-  const row = rows[i]!
-  if (row.target.kind === 'warmup') {
-    const n = rows.slice(0, i + 1).filter((r) => r.target.kind === 'warmup').length
-    return `C${n}`
-  }
-  return String(rows.slice(0, i + 1).filter((r) => r.target.kind !== 'warmup').length)
-}
-
-function targetText(t: SetTarget, timed = false): string {
-  const reps = t.repMin === t.repMax ? `${t.repMin}` : `${t.repMin}–${t.repMax}`
-  if (timed) return `${reps} s`
-  const w = t.weight == null ? '' : `${kg(t.weight)} kg × `
-  return t.kind === 'warmup' ? `${w}${reps}` : `${w}${reps} · RIR ${t.rir}`
-}
-
-/** A set already done, or one still waiting behind the active one. */
-function SetLine({
-  row,
-  label,
-  timed,
-  flash,
-  onEdit,
-}: {
-  row: RowState
-  label: string
-  timed: boolean
-  /** Just logged: the row flashes once (longer, with a gold edge, for a record). */
-  flash: 'set' | 'pr' | null
-  onEdit: (set: LoggedSet) => void
-}) {
-  const done = row.done
-  const warm = row.target.kind === 'warmup'
-  const number = (
-    <span
-      className={clsx(
-        'readout w-7 shrink-0 text-[16px]',
-        warm ? 'text-muted' : done ? 'text-gold' : 'text-ink-2',
-      )}
-    >
-      {label}
-    </span>
-  )
-  if (!done) {
-    return (
-      <li className="flex min-h-12 items-center gap-3 border-b border-line last:border-0">
-        {number}
-        <span className="flex-1 text-[13.5px] text-muted">{targetText(row.target, timed)}</span>
-      </li>
-    )
-  }
-  // A logged set is a button: tap it to fix the weight, the reps or the RIR, or remove it.
-  return (
-    <li
-      className={clsx(
-        'border-b border-line last:border-0',
-        flash === 'pr' ? 'set-flash-pr' : flash && 'set-flash',
-      )}
-    >
-      <button
-        type="button"
-        onClick={() => onEdit(done)}
-        aria-label={`Editar serie ${label}`}
-        className="flex min-h-12 w-full items-center gap-3 text-left active:bg-panel-2"
-      >
-        {number}
-        {timed ? (
-          <span className="readout flex-1 text-[19px] font-semibold">
-            {done.reps ?? '—'}
-            <span className="ml-1 font-sans text-[12px] font-medium text-muted">s</span>
-          </span>
-        ) : (
-          <span className="readout flex-1 text-[19px] font-semibold">
-            {kg(done.weight)}
-            <span className="ml-1 font-sans text-[12px] font-medium text-muted">kg</span>
-            <span className="mx-2 text-muted">×</span>
-            {done.reps ?? '—'}
-          </span>
-        )}
-        {done.rir != null && (
-          <span className="text-[12.5px] text-muted">RIR {formatNumber(done.rir)}</span>
-        )}
-        <Pencil className="size-3.5 text-muted" aria-hidden />
-        <Check className={clsx('size-4 text-gold', flash && 'pop')} strokeWidth={2.5} />
-      </button>
-    </li>
-  )
-}
-
-const parseNum = (s: string): number | null => {
-  const n = Number(s.replace(',', '.'))
-  return s.trim() !== '' && Number.isFinite(n) ? n : null
-}
-
-/** The set to do now: big steppers, RIR, plate math and one gold button. */
-function ActiveSet({
-  row,
-  label,
-  exercise,
-  workoutId,
-  draftAt,
-  onLog,
-  barKg,
-  plates,
-}: {
-  row: RowState
-  label: string
-  exercise: Exercise
-  workoutId: string
-  /** Identifies this set for the values typed into it (kept if the app is left). */
-  draftAt: string
-  onLog: (v: SetValues) => Promise<void>
-  barKg: number
-  plates: number[]
-}) {
-  const t = row.target
-  const [draft] = useState(() => savedDraft(workoutId, draftAt))
-  const [weight, setWeight] = useState(
-    draft?.weight ?? (t.weight == null ? '' : formatNumber(t.weight)),
-  )
-  const [reps, setReps] = useState(draft?.reps ?? String(t.repMin))
-  const [rir, setRir] = useState<number | null>(
-    draft ? draft.rir : t.kind === 'warmup' ? null : t.rir,
-  )
-  // Ramp-up set toggle: only offered on work sets of loaded, untimed exercises.
-  const [ramp, setRamp] = useState(draft?.ramp ?? false)
-  const canRamp = t.kind !== 'warmup' && !exercise.timed
-  const { toast } = useToast()
-
-  // What is typed survives leaving the app; logging the set clears it.
-  const touched = useRef(Boolean(draft))
-  useEffect(() => {
-    if (touched.current) saveDraft(workoutId, { at: draftAt, weight, reps, rir, ramp })
-  }, [workoutId, draftAt, weight, reps, rir, ramp])
-  const edit =
-    <V,>(set: (v: V) => void) =>
-    (v: V) => {
-      touched.current = true
-      set(v)
-    }
-
-  // This set takes the place of the one just logged, under the same thumb: a double tap on
-  // «Serie hecha» logged both. The button listens only once it has been on screen a moment.
-  const armed = useRef(false)
-  useEffect(() => {
-    const timer = window.setTimeout(() => (armed.current = true), 450)
-    return () => window.clearTimeout(timer)
-  }, [])
-
-  const w = parseNum(weight)
-  const r = parseNum(reps)
-  const step = exercise.increment || 2.5
-  const changeWeight = edit(setWeight)
-  const changeReps = edit(setReps)
-  const changeRir = edit(setRir)
-  const bump = (d: number) =>
-    changeWeight(formatNumber(Math.max(0, Math.round(((w ?? 0) + d) * 100) / 100)))
-  // What the number counts on this equipment (bar included, discs only, one dumbbell…) and,
-  // with discs, what goes on each side.
-  const model = loadModel(exercise.equipment, barKg)
-  const load = exercise.timed ? null : discsPerSide(w, model, plates)
-  const kindLabel: Record<SetKind, string> = {
-    warmup: 'Calentamiento',
-    work: 'Serie',
-    drop: 'Drop',
-    failure: 'Al fallo',
-  }
-
-  return (
-    <li data-active-set className="my-2 rounded-[8px] border border-gold/40 bg-signal-soft p-3">
-      <div className="mb-3 flex items-baseline justify-between">
-        <span className="spec text-gold">
-          {kindLabel[t.kind]} {label.replace('C', '')}
-        </span>
-        <span className="text-[12.5px] text-ink-2">Objetivo {targetText(t, exercise.timed)}</span>
-      </div>
-      {exercise.timed ? (
-        <HoldTimer seconds={reps} onSeconds={changeReps} target={t.repMin} />
-      ) : (
-        <div className="grid grid-cols-2 gap-3">
-          <Stepper
-            label={exercise.bodyweight ? 'Lastre kg' : model.label}
-            value={weight}
-            onChange={changeWeight}
-            onMinus={() => bump(-step)}
-            onPlus={() => bump(step)}
-            decimal
-          />
-          <Stepper
-            label="Reps"
-            value={reps}
-            onChange={changeReps}
-            onMinus={() => changeReps(String(Math.max(0, (r ?? 0) - 1)))}
-            onPlus={() => changeReps(String((r ?? 0) + 1))}
-          />
-        </div>
-      )}
-      {!exercise.timed && !exercise.bodyweight && model.hint && (
-        <p className="mt-2 text-[12px] text-muted">{model.hint}</p>
-      )}
-      {load && (load.perSide.length > 0 || load.remainder > 0) && (
-        <div className="mt-3 flex items-center justify-between gap-3 rounded-[6px] border border-line bg-panel px-3 py-2">
-          <span className="min-w-0">
-            <span className="spec block">Cada lado</span>
-            <span className="readout block text-[18px] font-semibold text-ink">
-              {load.perSide.map((p) => formatNumber(p)).join(' + ') || '—'}
-            </span>
-          </span>
-          <span className="shrink-0 text-right text-[12.5px] text-muted">
-            {formatNumber(load.sideKg)} kg por lado
-            {load.remainder > 0 && (
-              <span className="block text-warn">faltan {formatNumber(load.remainder)} kg</span>
-            )}
-          </span>
-        </div>
-      )}
-      {canRamp && (
-        <button
-          type="button"
-          role="switch"
-          aria-checked={ramp}
-          onClick={() => edit(setRamp)(!ramp)}
-          className="mt-3 flex min-h-11 w-full items-center justify-between gap-3 text-left"
-        >
-          <span>
-            <span className="spec block">Aproximación</span>
-            <span className="block text-[12px] text-muted">
-              Serie de subida de peso: no cuenta como serie de trabajo
-            </span>
-          </span>
-          <span
-            className={clsx(
-              'relative h-7 w-12 shrink-0 rounded-full border transition',
-              ramp ? 'border-gold bg-gold' : 'border-line bg-panel-2',
-            )}
-          >
-            <span
-              className={clsx(
-                'absolute top-0.5 size-[22px] rounded-full transition-[left]',
-                ramp ? 'left-[22px] bg-signal-ink' : 'left-0.5 bg-ink-2',
-              )}
-            />
-          </span>
-        </button>
-      )}
-      {t.kind !== 'warmup' && !exercise.timed && !ramp && (
-        <div className="mt-3">
-          <div className="mb-1.5 flex items-baseline justify-between">
-            <span className="spec">Reps en recámara</span>
-            <span className="text-[12px] text-muted">¿Cuántas más podías hacer?</span>
-          </div>
-          <div className="grid grid-cols-5 gap-1.5">
-            {[0, 1, 2, 3, 4].map((n) => (
-              <button
-                key={n}
-                type="button"
-                onClick={() => changeRir(rir === n ? null : n)}
-                className={clsx(
-                  'readout h-11 rounded-[6px] border text-[18px] font-semibold transition',
-                  rir === n
-                    ? 'border-gold bg-gold text-signal-ink'
-                    : 'border-line bg-panel-2 text-ink-2',
-                )}
-              >
-                {n === 4 ? '4+' : n}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-      <Button
-        block
-        size="lg"
-        className="mt-3"
-        data-log-set
-        // A loaded exercise needs its weight; bodyweight (lastre 0) and held sets do not.
-        disabled={r == null || (w == null && !exercise.bodyweight && !exercise.timed)}
-        leading={<Check className="size-5" strokeWidth={2.6} />}
-        onClick={() => {
-          if (!armed.current) return
-          armed.current = false
-          window.setTimeout(() => (armed.current = true), 450)
-          // The write is queued, not awaited: the next set shows at once.
-          onLog(
-            exercise.timed
-              ? { weight: null, reps: r, rir: null }
-              : { weight: w, reps: r, rir: ramp ? null : rir, ramp },
-          ).catch(() => toast('No se pudo registrar la serie', 'error'))
-        }}
-      >
-        Serie hecha
-      </Button>
-    </li>
-  )
-}
-
-function Stepper({
-  label,
-  value,
-  onChange,
-  onMinus,
-  onPlus,
-  decimal,
-}: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-  onMinus: () => void
-  onPlus: () => void
-  decimal?: boolean
-}) {
-  return (
-    <div>
-      <span className="spec mb-1 block">{label}</span>
-      <div className="flex h-14 items-stretch overflow-hidden rounded-[6px] border border-line bg-panel">
-        <button
-          type="button"
-          onClick={onMinus}
-          aria-label={`Menos ${label}`}
-          className="grid w-11 place-items-center text-ink-2 active:bg-panel-3"
-        >
-          <Minus className="size-4" />
-        </button>
-        <input
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          inputMode={decimal ? 'decimal' : 'numeric'}
-          aria-label={label}
-          data-big
-          className="readout min-w-0 flex-1 bg-transparent text-center text-[28px] font-semibold outline-none"
-        />
-        <button
-          type="button"
-          onClick={onPlus}
-          aria-label={`Más ${label}`}
-          className="grid w-11 place-items-center text-ink-2 active:bg-panel-3"
-        >
-          <Plus className="size-4" />
-        </button>
-      </div>
-    </div>
-  )
-}
-
-/**
- * Held sets (planks): a stopwatch that fills the seconds when stopped, plus a stepper to fix
- * them by hand. The target is marked; passing it vibrates once.
- */
-function HoldTimer({
-  seconds,
-  onSeconds,
-  target,
-}: {
-  seconds: string
-  onSeconds: (v: string) => void
-  target: number
-}) {
-  const [startedAt, setStartedAt] = useState<number | null>(null)
-  const now = useNow(startedAt ? 250 : 60_000)
-  const elapsed = startedAt ? Math.max(0, Math.floor((now.getTime() - startedAt) / 1000)) : null
-  const [buzzed, setBuzzed] = useState(false)
-  if (elapsed !== null && elapsed >= target && !buzzed) {
-    setBuzzed(true)
-    navigator.vibrate?.([120, 60, 120])
-  }
-  const n = parseNum(seconds) ?? 0
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between rounded-[6px] border border-line bg-panel px-4 py-3">
-        <span
-          className={clsx(
-            'readout text-[44px] font-semibold leading-none',
-            elapsed !== null && elapsed >= target ? 'text-gold' : 'text-ink',
-          )}
-        >
-          {fmtClock(elapsed ?? n)}
-        </span>
-        <Button
-          variant={startedAt ? 'primary' : 'secondary'}
-          onClick={() => {
-            if (startedAt) {
-              onSeconds(String(elapsed ?? 0))
-              setStartedAt(null)
-            } else {
-              setBuzzed(false)
-              setStartedAt(Date.now())
-            }
-          }}
-        >
-          {startedAt ? 'Parar' : 'Cronómetro'}
-        </Button>
-      </div>
-      <Stepper
-        label="Segundos"
-        value={seconds}
-        onChange={onSeconds}
-        onMinus={() => onSeconds(String(Math.max(0, n - 5)))}
-        onPlus={() => onSeconds(String(n + 5))}
-      />
-    </div>
   )
 }

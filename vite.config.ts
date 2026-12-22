@@ -29,8 +29,8 @@ export default defineConfig(({ mode }) => {
           scope: base,
           display: 'standalone',
           orientation: 'any',
-          background_color: '#000000',
-          theme_color: '#000000',
+          background_color: '#0a0a0a',
+          theme_color: '#0a0a0a',
           categories: ['fitness', 'health', 'sports'],
           icons: [
             { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
@@ -45,6 +45,8 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,woff2,json}'],
+          // iOS takes its launch screen when the app is added to the home screen: no need offline.
+          globIgnores: ['splash/**'],
           navigateFallback: `${base}index.html`,
           runtimeCaching: [
             {

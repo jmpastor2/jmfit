@@ -12,9 +12,9 @@ import { STRENGTH_STANDARDS, strengthLevel } from './standards'
 import verified from './videos.verified.json'
 
 describe('exercise catalog', () => {
-  it('has between 140 and 180 exercises', () => {
-    expect(EXERCISES.length).toBeGreaterThanOrEqual(140)
-    expect(EXERCISES.length).toBeLessThanOrEqual(180)
+  it('has between 200 and 260 exercises', () => {
+    expect(EXERCISES.length).toBeGreaterThanOrEqual(200)
+    expect(EXERCISES.length).toBeLessThanOrEqual(260)
   })
 
   it('gives every trend exercise a source, a reason and a video', () => {

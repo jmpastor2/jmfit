@@ -41,7 +41,7 @@ export function TabBar() {
                 end={to === '/'}
                 state={FROM_DOCK}
                 className={clsx(
-                  'press flex min-h-12 flex-col items-center justify-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] outline-none transition-colors duration-200 focus-visible:text-ink',
+                  'press flex min-h-12 flex-col items-center justify-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] outline-none transition-colors duration-200 max-[360px]:text-[9.5px] max-[360px]:tracking-[0.02em] focus-visible:text-ink',
                   i === active ? 'text-signal' : 'text-muted hover:text-ink-2',
                 )}
               >

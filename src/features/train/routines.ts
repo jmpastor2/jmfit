@@ -5,6 +5,7 @@
  * functions: the clock comes in as `now`.
  */
 import type { Program, WorkoutFull } from '@/data/rows'
+import { isDynamicWorkout } from '@/domain/training'
 import type { Exercise, LoggedSet, Muscle, ProgramDay } from '@/domain/types'
 import { slotFor, topSets } from '@/features/session/model'
 import { byText } from '@/lib/compare'
@@ -122,6 +123,11 @@ function repRange(reps: number, usual: readonly [number, number]): readonly [num
 function usualSlots(sessions: readonly Session[], lookup: Lookup) {
   const recent = sessions.slice(0, RECENT)
   const main = recent[0]!.focus.main
+  /** The technique chosen the last time the exercise was done. */
+  const techniqueOf = (id: string) =>
+    recent
+      .find((s) => s.ids.includes(id))
+      ?.workout.plan.find((p) => p.exerciseId === id && !p.dynamic)?.technique
   const found = new Map<
     string,
     { score: number; places: number[]; sets: number[]; reps: number[] }
@@ -169,7 +175,14 @@ function usualSlots(sessions: readonly Session[], lookup: Lookup) {
     .map(({ id, sets, reps }) => {
       const slot = slotFor(lookup(id))
       const [repMin, repMax] = repRange(median(reps), [slot.repMin, slot.repMax])
-      return { ...slot, sets: Math.min(5, Math.max(2, median(sets))), repMin, repMax }
+      const technique = techniqueOf(id)
+      return {
+        ...slot,
+        sets: Math.min(5, Math.max(2, median(sets))),
+        repMin,
+        repMax,
+        ...(technique ? { technique } : {}),
+      }
     })
 }
 
@@ -191,7 +204,7 @@ export function ownRoutines(
     .toSorted((a, b) => byText(b.startedAt, a.startedAt))
   for (const workout of recent) {
     const work = (byWorkout.get(workout.id) ?? [])
-      .filter((s) => s.kind !== 'warmup')
+      .filter((s) => s.kind !== 'warmup' && s.kind !== 'drop' && !s.paced)
       .toSorted((a, b) => a.exerciseIndex - b.exerciseIndex || a.setIndex - b.setIndex)
     const focus = sessionFocus(work, lookup)
     if (!focus) continue
@@ -231,7 +244,8 @@ export function ownRoutines(
 export function trainsOwnWay(workouts: readonly WorkoutFull[], program: Program | null): boolean {
   if (!program) return true
   const last = workouts
-    .filter((w) => w.endedAt)
+    // A dynamic workout is on top of either way: it does not say which one is followed.
+    .filter((w) => w.endedAt && !isDynamicWorkout(w))
     .toSorted((a, b) => byText(b.startedAt, a.startedAt))
     .slice(0, 4)
   return last.filter((w) => w.programId !== program.id).length >= 3

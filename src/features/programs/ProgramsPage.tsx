@@ -447,7 +447,7 @@ function TemplatePreview({
                       {lookup(s.exerciseId).name}
                     </span>
                     <span className="readout shrink-0 text-[15px] text-ink-2">
-                      {formatPrescription(s)}
+                      {formatPrescription(s, lookup(s.exerciseId).timed)}
                     </span>
                   </li>
                 ))}

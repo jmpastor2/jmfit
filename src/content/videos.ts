@@ -1571,4 +1571,986 @@ export const EXERCISE_VIDEOS: Record<string, ExerciseVideo[]> = {
       lang: 'en',
     },
   ],
+  'incline-cable-fly': [
+    {
+      youtubeId: 'ssgvLSaLwr8',
+      title: 'Cómo realizar el ejercicio de aperturas con polea en banco inclinado.',
+      channel: 'Fit Kamp',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'LGDCjwO-hFg',
+      title: 'How to do an Incline Cable Fly | Tiger Fitness',
+      channel: 'Tiger Fitness',
+      lang: 'en',
+    },
+  ],
+  'landmine-press': [
+    {
+      youtubeId: 'ibPz-99pVWc',
+      title: 'press de hombro a una mano en landmine (tutotial)',
+      channel: 'Fitness Consciente',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'n1NSt-h-tHA',
+      title:
+        'Landmine Press - The Safest Open Chain Shoulder Strengthening Exercise | Tim Keeley | Physio REHAB',
+      channel: 'Physio REHAB',
+      lang: 'en',
+    },
+  ],
+  'dumbbell-squeeze-press': [
+    {
+      youtubeId: 'FIfOHr46_LE',
+      title: 'Hex Press ("Sqeeze Press") Tutorial',
+      channel: 'Merrick Lincoln, DPT, CSCS',
+      lang: 'en',
+    },
+    {
+      youtubeId: 'rHfxaP0iF1E',
+      title: 'Dumbbell Chest Squeeze Press: Technique, Sets, Reps & Mistakes',
+      channel: 'Mike Dewar | J2FIT Strength & Conditioning',
+      lang: 'en',
+    },
+  ],
+  'single-arm-cable-press': [
+    {
+      youtubeId: 'mWM_acc2uFY',
+      title: '12- GYM press pectoral a una mano en polea',
+      channel: 'RecuperateBien',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'D9e8ZBlFPBw',
+      title: 'How to do the Single Arm Cable Chest Press for Crazy Chest Pumps',
+      channel: 'Seriously Strong Training',
+      lang: 'en',
+    },
+  ],
+  'diamond-push-up': [
+    {
+      youtubeId: 'NO3fnbQr5nk',
+      title: '💎 Flexiones Diamante: Cómo hacerlas correctamente',
+      channel: 'EresFitness',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'J0DnG1_S92I',
+      title: 'How To: Diamond Push-Up',
+      channel: 'ScottHermanFitness',
+      lang: 'en',
+    },
+  ],
+  'machine-pullover': [
+    {
+      youtubeId: 'IgA67VlbiGc',
+      title: 'Pull Over Machine / Pullover en Máquina // Técnica y punto clave',
+      channel: 'Grizzly Performance Programming',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'JlkKl2PIYr0',
+      title: 'Como utilizar la máquina de pullover #bienestar ',
+      channel: 'Melmasa Fitness ',
+      lang: 'es',
+    },
+  ],
+  'single-arm-cable-row': [
+    {
+      youtubeId: 'PLGZ5mCDO3o',
+      title: 'Remo unilateral en polea baja',
+      channel: 'GET STRONG by José Ángel Sobrino',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'XKctRJRN5LQ',
+      title: 'SINGLE ARM LAT ROW | Exercise Form Guide',
+      channel: 'Max Euceda',
+      lang: 'en',
+    },
+  ],
+  'landmine-row': [
+    {
+      youtubeId: 'BvRJ-gQDoYA',
+      title: 'Remo landmine a una mano: espalda GRUESA de verdad',
+      channel: 'Sergio Tejeda',
+      lang: 'es',
+    },
+    {
+      youtubeId: '9hSQVBHLOX0',
+      title: 'How to do a Landmine Row',
+      channel: 'Atomic Athlete',
+      lang: 'en',
+    },
+  ],
+  'inverted-row': [
+    {
+      youtubeId: 'dRJH9Gepwu0',
+      title: 'REMO INVERTIDO | Técnica ejercicios',
+      channel: 'Aarón Martínez | Pérdida de peso Mujer +40 ',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'GdyhjXlxE-U',
+      title: 'How To PROPERLY Inverted Row For Muscle Gain',
+      channel: 'Colossus Fitness',
+      lang: 'en',
+    },
+  ],
+  'rack-pull': [
+    {
+      youtubeId: 'hVySiRANg-g',
+      title: 'Rack pull: La guía completa para una técnica correcta',
+      channel: 'Powerexplosive',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'PMqH4cOoN_A',
+      title: 'The Rack Pull: Why, When, and How',
+      channel: 'Starting Strength',
+      lang: 'en',
+    },
+  ],
+  'trap-bar-deadlift': [
+    {
+      youtubeId: 'GZafcbXar0g',
+      title: 'BARRA HEXAGONAL: ¿Por qué incluirla y cómo hacerlo?',
+      channel: 'Powerexplosive',
+      lang: 'es',
+    },
+    {
+      youtubeId: '5BpuTmfQjro',
+      title: 'How to PROPERLY Trap Bar Deadlift (Avoid These 3 Common Mistakes)',
+      channel: 'Colossus Fitness',
+      lang: 'en',
+    },
+  ],
+  'cable-shrug': [
+    {
+      youtubeId: 'mqTvt5xLFIY',
+      title: 'Encogimientos en polea: trapecio de VERDAD',
+      channel: 'Sergio Tejeda',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'Ta9jMOaZbKs',
+      title: 'Cable Shrug: Proper Form for Your Traps',
+      channel: 'Elliott Upton - Elements Online Coaching',
+      lang: 'en',
+    },
+  ],
+  'plate-loaded-pulldown': [
+    {
+      youtubeId: 'rHEpMr3OnC0',
+      title: 'Jalon en Maquina de discos convergente " Hammer"',
+      channel: 'Enrique Aparicio del Val',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'TRC5LCYi6W0',
+      title: 'Hammer Strength Plate-Loaded Front Lat Pulldown Instructions',
+      channel: 'Life Fitness / Hammer Strength',
+      lang: 'en',
+    },
+  ],
+  'z-press': [
+    {
+      youtubeId: '0fHdnBH9Gdo',
+      title: 'How To Perform The Z Press | Experts Only Shoulders Exercise',
+      channel: 'Buff Dudes Workouts',
+      lang: 'en',
+    },
+    {
+      youtubeId: 'wmiDVlxCae4',
+      title: "How to Perform the Z Press: A Coach's Step-by-Step Guide",
+      channel: 'overtimeathletes',
+      lang: 'en',
+    },
+  ],
+  'incline-y-raise': [
+    {
+      youtubeId: 'KSsY6zGJuzA',
+      title: 'Elevaciones en "Y" con mancuernas TUTORIAL',
+      channel: 'DrVíctorLópez',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'QxIkewXvv1k',
+      title: 'How To: Incline Dumbbell Y Raise',
+      channel: 'Live Lean TV Daily Exercises',
+      lang: 'en',
+    },
+  ],
+  'cable-front-raise': [
+    {
+      youtubeId: 'zUf3fJjdCig',
+      title: 'Elevación frontal de HOMBRO en Polea Baja. Ejercicio de hombros frontal',
+      channel: 'Zonapablo',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'Mg8gRq2w99Q',
+      title: 'How to: Cable Front Raise (Grow your Front Delts FAST)',
+      channel: 'Ben Yanes',
+      lang: 'en',
+    },
+  ],
+  'lu-raise': [
+    {
+      youtubeId: 'LjqA2Mo4pVM',
+      title: 'How To Do Lu Raises For The Biggest & Strongest Shoulders',
+      channel: 'Sika Strength Clips',
+      lang: 'en',
+    },
+    {
+      youtubeId: '-LMuMvLEopk',
+      title: 'Besser als Seitheiben - LU Raises Tutorial',
+      channel: 'Björn K.',
+      lang: 'en',
+    },
+  ],
+  'pike-push-up': [
+    {
+      youtubeId: 'C0Yrir9kSXQ',
+      title:
+        '✅ Como hacer FLEXIONES EN PICA | TUTORIAL de CALISTENIA para principiantes y ERRORES más comunes ❌',
+      channel: 'Lakbarz Calistenia',
+      lang: 'es',
+    },
+    {
+      youtubeId: '226O2XfevJ0',
+      title: 'How To Do Pike Push Ups',
+      channel: 'Calixpert',
+      lang: 'en',
+    },
+  ],
+  'zottman-curl': [
+    {
+      youtubeId: 'IgcftNCFVUs',
+      title: 'Curl Zottman con Mancuernas / RUTINA BÍCEPS Y ANTEBRAZO',
+      channel: 'DrVíctorLópez',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'D7bMA4WEKMI',
+      title: 'How to Perform Zottman Curls | Bicep / Forearms Exercise Tutorial',
+      channel: 'Buff Dudes Workouts',
+      lang: 'en',
+    },
+  ],
+  'drag-curl': [
+    {
+      youtubeId: '1V-o8pDiutU',
+      title: 'Bíceps Drag Curl Barra Tutorial',
+      channel: 'Zonapablo',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'K1baXRg-OG8',
+      title: 'How to Perform Drag Curl Biceps Exercise Tutorial',
+      channel: 'Buff Dudes',
+      lang: 'en',
+    },
+  ],
+  'cross-body-hammer-curl': [
+    {
+      youtubeId: 'EA6c3v0P49k',
+      title: 'Curl martillo cruzado con mancuerna: ¿qué músculo TRABAJA?',
+      channel: 'Sergio Tejeda',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'On2eca-C00E',
+      title: 'Crossbody Hammer Curl',
+      channel: 'GetStrong.fit',
+      lang: 'en',
+    },
+  ],
+  'waiter-curl': [
+    {
+      youtubeId: '3rSz3cmAg6k',
+      title: 'How To: Dumbbell Waiter Curl',
+      channel: 'Live Lean TV Daily Exercises',
+      lang: 'en',
+    },
+    {
+      youtubeId: 's2nkByScgi4',
+      title: 'How To Do A Waiter Curl',
+      channel: 'Rich Hill',
+      lang: 'en',
+    },
+  ],
+  'single-arm-pushdown': [
+    {
+      youtubeId: '9L5rMaOkJN8',
+      title: 'Extensión de tríceps a una mano en polea: el error de siempre',
+      channel: 'Sergio Tejeda',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'RhkRr9eyOzQ',
+      title: 'Single Arm Tricep Pushdowns: How To',
+      channel: 'Hammer Fitness',
+      lang: 'en',
+    },
+  ],
+  'tate-press': [
+    {
+      youtubeId: 'gbCG0a6uczk',
+      title: 'Press Tate con mancuernas: el gran DESCONOCIDO del tríceps',
+      channel: 'Sergio Tejeda',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'IgSjoXbpy1M',
+      title: 'How To: Tate Press | INCREASE YOUR BENCH & BUILD BIGGER TRICEPS!',
+      channel: 'ScottHermanFitness',
+      lang: 'en',
+    },
+  ],
+  'dumbbell-skull-crusher': [
+    {
+      youtubeId: '-XZDKglY7oI',
+      title: 'Press frances con mancuernas',
+      channel: 'Fitness Consciente',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'ir5PsbniVSc',
+      title: 'How To: Dumbbell Skull Crusher',
+      channel: 'ScottHermanFitness',
+      lang: 'en',
+    },
+  ],
+  'plate-pinch': [
+    {
+      youtubeId: 'LARw21BBiDk',
+      title: 'Plate Pinch | Proper Form Tutorial for Grip Strength',
+      channel: 'FIT.nl',
+      lang: 'en',
+    },
+    { youtubeId: 'jFTV3DQf3HE', title: 'How To Do Plate Pinches', channel: 'PureGym', lang: 'en' },
+  ],
+  'single-leg-press': [
+    {
+      youtubeId: 'x4vaHXRfKrg',
+      title: 'How to Single Leg Press (Perfect Form Guide for Maximum Leg Growth)',
+      channel: 'Colossus Fitness',
+      lang: 'en',
+    },
+    {
+      youtubeId: 'ZYDTJaAM-gE',
+      title: 'SINGLE LEG PRESS | Legs | How-To Exercise Tutorial',
+      channel: 'Buff Dudes Workouts',
+      lang: 'en',
+    },
+  ],
+  'single-leg-extension': [
+    {
+      youtubeId: 'I1F58vIjbvc',
+      title: 'How To: Seated Single-Leg Extension (Cybex)',
+      channel: 'ScottHermanFitness',
+      lang: 'en',
+    },
+    {
+      youtubeId: '82IuSLk5zNc',
+      title: 'How To Do A Single Leg Extension',
+      channel: 'PureGym',
+      lang: 'en',
+    },
+  ],
+  'belt-squat': [
+    {
+      youtubeId: 'jdRfKAnssDY',
+      title:
+        'Te explico como hacer la Sentadilla con Cinturón (Belt Squat) · Sentadilla Sumo en Máquina',
+      channel: 'Rodrigo Bermejo Trainer',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'b2I6IQBCLK4',
+      title: 'Sentadilla BELT en Máquina - Sentadilla con Cinturón',
+      channel: 'Zonapablo',
+      lang: 'es',
+    },
+  ],
+  'v-squat': [
+    {
+      youtubeId: 'WT6RwSTpYAo',
+      title: 'Cómo Hacer Sentadilla en la Súper SQUAT... Breve Explicación!!',
+      channel: 'cerrfitness ',
+      lang: 'es',
+    },
+    { youtubeId: 'Jq-qHy_E_Pg', title: 'HOW TO: V SQUAT', channel: 'BEN MIGHTY', lang: 'en' },
+  ],
+  'smith-reverse-lunge': [
+    {
+      youtubeId: 'NwuAF4s27Qo',
+      title: 'ZANCADA EN MULTIPOWER| Técnica ejercicios',
+      channel: 'Aarón Martínez | Pérdida de peso Mujer +40 ',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'SRJWDaHqJII',
+      title: 'Smith Machine Reverse Lunge: How To',
+      channel: 'Hammer Fitness',
+      lang: 'en',
+    },
+  ],
+  'standing-leg-curl': [
+    {
+      youtubeId: 'pG1jfaUpXXM',
+      title: 'Femoral de pie en máquina: ¿lo NOTAS donde toca?',
+      channel: 'Sergio Tejeda',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'Z053-kKjesQ',
+      title: 'How To: Standing Leg Curl (BM)',
+      channel: 'ScottHermanFitness',
+      lang: 'en',
+    },
+  ],
+  'smith-hip-thrust': [
+    {
+      youtubeId: 'LKnI-7ucMhc',
+      title: 'HIP THRUST EN MULTIPOWER | Técnica ejercicios',
+      channel: 'Aarón Martínez | Pérdida de peso Mujer +40 ',
+      lang: 'es',
+    },
+    {
+      youtubeId: 's3N-i46gR8o',
+      title: 'How To: Hip Thrust on Smith Machine',
+      channel: 'Courtneyofitness',
+      lang: 'en',
+    },
+  ],
+  'glute-bridge': [
+    {
+      youtubeId: 'oDXM-a-gBt8',
+      title: 'Ejercicio del PUENTE (fortalecimiento glúteo e isquiotibial)',
+      channel: 'Móveo Fisioterapia y Pilates',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'wPM8icPu6H8',
+      title: 'How To Do A Glute Bridge | The Right Way | Well+Good',
+      channel: 'Well+Good',
+      lang: 'en',
+    },
+  ],
+  'cable-hip-abduction': [
+    {
+      youtubeId: 'yFGad2gtoaE',
+      title: 'El ejercicio clave para el glúteo medio | Abducción en polea técnica correcta',
+      channel: 'ReFUERZAtte',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'pvnR8CDb4BU',
+      title: 'How to Do Cable Hip Abduction Exercise',
+      channel: 'LIVESTRONG',
+      lang: 'en',
+    },
+  ],
+  'wall-sit': [
+    {
+      youtubeId: 'xLpqXW2We-A',
+      title: 'Sentadilla ISOMÉTRICA en PARED paso a paso (Cómo hacer la silla invisible sin dolor)',
+      channel: 'Supera tu dolor de espalda - HERNIA DISCAL',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'JaZNYM3zAP0',
+      title: 'How To Do a Wall Sit | The Right Way | Well+Good',
+      channel: 'Well+Good',
+      lang: 'en',
+    },
+  ],
+  'decline-sit-up': [
+    {
+      youtubeId: 'hhDJLXe4uhw',
+      title: 'Crunch declinado en banco',
+      channel: 'MH Entrenamiento - Mr. Glúteo',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'QhGU5cmNZds',
+      title: 'How To: Decline Sit-Up',
+      channel: 'ScottHermanFitness',
+      lang: 'en',
+    },
+  ],
+  'dragon-flag': [
+    {
+      youtubeId: 'pvz7k5gO-DE',
+      title: 'Master the DRAGON FLAG | Learn in 5 Minutes',
+      channel: 'FitnessFAQs',
+      lang: 'en',
+    },
+    {
+      youtubeId: 'yFiNw9EsJfI',
+      title: 'DRAGON FLAG: Tutorial',
+      channel: 'Hybrid Calisthenics',
+      lang: 'en',
+    },
+  ],
+  'toes-to-bar': [
+    {
+      youtubeId: 'YpSQYWoSzQs',
+      title: 'COMO HACER PIES A LA BARRA O TOES TO BAR',
+      channel: 'Pablo Pizzurno',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'kjYuPnmMjfo',
+      title: 'How to do Toes To Bar: Simple Progression!',
+      channel: 'WODprep',
+      lang: 'en',
+    },
+  ],
+  'hollow-hold': [
+    {
+      youtubeId: 'E58napCEGEw',
+      title: '¿Como hacer bien el HOLLOW BODY? (Técnica)',
+      channel: 'Domein',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'uZqTUwq96iU',
+      title: 'The BEST HOLLOW BODY Progressions - Beginner to Advanced',
+      channel: 'FitnessFAQs',
+      lang: 'en',
+    },
+  ],
+  'russian-twist': [
+    {
+      youtubeId: 'GaS6v-9Rs2k',
+      title: 'Giros Rusos técnica correcta / Galvistrainer',
+      channel: 'Galvistrainer',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'fCHFQTBqm-U',
+      title: 'How to PROPERLY Do Russian Twists For ABS (FIX THIS NOW!)',
+      channel: 'Colossus Fitness',
+      lang: 'en',
+    },
+  ],
+  'bicycle-crunch': [
+    {
+      youtubeId: 'ibGRT6byKHI',
+      title:
+        'Crunch Bicicleta, "abdominal intenso" | Protege tu cuello y activa el CORE: Técnica correcta',
+      channel: 'ReFUERZAtte',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'HWX93vAoLvw',
+      title: 'How to Do Bicycle Crunches: A Guide from Physical Therapists',
+      channel: 'Hinge Health',
+      lang: 'en',
+    },
+  ],
+  'v-up': [
+    {
+      youtubeId: 'c6pnqpVg_58',
+      title: 'Abdominales en V (V-Ups)',
+      channel: 'P4P Español',
+      lang: 'es',
+    },
+    {
+      youtubeId: 't6OC23JDQLU',
+      title: 'How to Do V-Ups + Mistakes & Variations',
+      channel: 'PaleoHacks',
+      lang: 'en',
+    },
+  ],
+  'suitcase-carry': [
+    {
+      youtubeId: '58zoUXlwDRM',
+      title: '🟠SUITCASE CARRY: Paseo del Granjero unilateral (Técnica Perfecta)',
+      channel: 'Vitar Club',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'LJaq4BS7KpE',
+      title: "The Best Core Exercise You're Not Doing",
+      channel: 'Squat University',
+      lang: 'en',
+    },
+  ],
+  burpee: [
+    {
+      youtubeId: 'IYusabTdFEo',
+      title: 'COMO HACER BURPEES - BÁSICO Y AVANZADO',
+      channel: 'VideoBodytech',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'qLBImHhCXSw',
+      title: 'How To Do A Burpee | The Right Way | Well+Good',
+      channel: 'Well+Good',
+      lang: 'en',
+    },
+  ],
+  'mountain-climber': [
+    {
+      youtubeId: 'XWlDAy4_Dvw',
+      title: 'MOUNTAIN CLIMBERS: Técnica Correcta y Errores Comunes 🧠 (CORE)',
+      channel: 'Vitar Club',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'cnyTQDSE884',
+      title: 'How to Do Mountain Climbers | The Right Way | Well+Good',
+      channel: 'Well+Good',
+      lang: 'en',
+    },
+  ],
+  'jumping-jack': [
+    {
+      youtubeId: 'CcSADh4EbXc',
+      title: '⚡ JUMPING JACKS (SALTOS de TIJERA): cómo HACERLOS BIEN sin perder la postura',
+      channel: 'Vitar Club',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'uLVt6u15L98',
+      title: 'How to do a Jumping Jack  | Proper Form & Technique | NASM',
+      channel: 'National Academy of Sports Medicine (NASM)',
+      lang: 'en',
+    },
+  ],
+  'high-knees': [
+    {
+      youtubeId: 'oDdkytliOqE',
+      title: 'High Knee - XFit Daily',
+      channel: 'XHIT Daily',
+      lang: 'en',
+    },
+    {
+      youtubeId: 'FvjmPRU3zn4',
+      title: 'How to do High Knees | Forever Living UK & Ireland',
+      channel: 'Forever Living Products UK ',
+      lang: 'en',
+    },
+  ],
+  'air-squat': [
+    {
+      youtubeId: 'ckvHymGK3s0',
+      title: 'The Air Squat | Beginner Bodyweight Squat Variation',
+      channel: 'Dr. Carl Baird',
+      lang: 'en',
+    },
+    { youtubeId: 'zhGVm7IBPuY', title: 'BHIP How to: Air Squat', channel: 'UCLA', lang: 'en' },
+  ],
+  'jump-squat': [
+    {
+      youtubeId: '2VoHEWxXG4s',
+      title: 'SENTADILLAS CON SALTO  - ¿CÓMO HACERLAS CORRECTAMENTE?',
+      channel: 'Facu neyra ',
+      lang: 'es',
+    },
+    { youtubeId: 'BRfxI2Es2lE', title: 'How To Jump Squat', channel: 'PureGym', lang: 'en' },
+  ],
+  'reverse-lunge': [
+    {
+      youtubeId: 'luwIDrRXnkQ',
+      title: '✅ Reverse Lunge | Técnica correcta 💪🏽',
+      channel: 'empawer fitness',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'Ry-wqegeKlE',
+      title: 'How To Perform The Reverse Lunge',
+      channel: 'Dr. Carl Baird',
+      lang: 'en',
+    },
+  ],
+  'jumping-lunge': [
+    {
+      youtubeId: 'zzu6Jc99Npg',
+      title: 'Piernas más POTENTES 🚀 con las Zancadas con Salto 🔥🦘',
+      channel: 'Ninolift',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'FyxFYIV8wKU',
+      title: 'Exercises with an Athletic Trainer: Alternating Jump Lunges',
+      channel: "Children's Hospital Colorado",
+      lang: 'en',
+    },
+  ],
+  'skater-jump': [
+    {
+      youtubeId: 'JVGBmodtyeo',
+      title: 'Saltos de Patinador (Skater Jumps) | Human Power',
+      channel: 'HUMAN POWER',
+      lang: 'es',
+    },
+    {
+      youtubeId: '9_jLW6VkU8A',
+      title: 'Speed Skaters Exercise (Skater Hops): Proper Form',
+      channel: 'BuiltLean®',
+      lang: 'en',
+    },
+  ],
+  'box-jump': [
+    {
+      youtubeId: 'Y7oZdwP-mcY',
+      title: 'SALTOS AL CAJON - ¿CÓMO HACERLO CORRECTAMENTE?',
+      channel: 'Facu neyra ',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'v9cZQqGX1Xk',
+      title: 'How to Box Jump for Beginners | Shane Heins',
+      channel: 'Onnit',
+      lang: 'en',
+    },
+  ],
+  'plank-shoulder-tap': [
+    {
+      youtubeId: '7o-EHYhFcl8',
+      title: 'Plancha Tocando Hombros - Técnica Correcta / Galvistrainer',
+      channel: 'Galvistrainer',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'wcKyqAMqueQ',
+      title: 'How to do Shoulder Taps | Mike Vazquez',
+      channel: 'Bodybuilding.com',
+      lang: 'en',
+    },
+  ],
+  'bear-crawl': [
+    {
+      youtubeId: 'CqKgj_2uDoo',
+      title: '¿CÓMO HACER LA CAMINATA DE OSO (BEAR CRAWL)?',
+      channel: 'Aida Fitness Coach',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'qpaxI2m75RY',
+      title: 'Bear Crawl Exercise - Kinetic Sports Rehab',
+      channel: 'Tangelo - Seattle Chiropractor + Rehab',
+      lang: 'en',
+    },
+  ],
+  inchworm: [
+    {
+      youtubeId: 'i7nKfU40nNE',
+      title: 'Inchworm (gusano)',
+      channel: 'educoach.raices',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'SCJ9qcNPEOQ',
+      title: 'Inch Worm Exercise',
+      channel: 'Coury & Buehler Physical Therapy',
+      lang: 'en',
+    },
+  ],
+  'jump-rope': [
+    {
+      youtubeId: 'dV7SUQn674s',
+      title: 'Aprende a Saltar la Comba desde CERO en 5 Pasos (¡MUY FÁCIL¡)',
+      channel: 'Asgardrope®',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'u3zgHI8QnqE',
+      title: 'How To Jump Rope | The Right Way | Well+Good',
+      channel: 'Well+Good',
+      lang: 'en',
+    },
+  ],
+  'dumbbell-thruster': [
+    {
+      youtubeId: 'NepZAvDeOwc',
+      title: 'Thruster con Mancuernas',
+      channel: 'Coach Luis Solís',
+      lang: 'es',
+    },
+    {
+      youtubeId: '0RJXwEZmcCg',
+      title: 'Dumbbell Thruster (Squat and Press) | Exercise Tutorial',
+      channel: 'Lift With Michelle - Exercise Form Tutorials',
+      lang: 'en',
+    },
+  ],
+  'dumbbell-snatch': [
+    {
+      youtubeId: 'dmQHHxZ0WDI',
+      title: 'Snatch con Mancuerna - Arrancada con Mancuerna',
+      channel: 'Zonapablo',
+      lang: 'es',
+    },
+    {
+      youtubeId: '0yd9443Y-fg',
+      title: 'How to do a Dumbbell Snatch | The Right Way | Well+Good',
+      channel: 'Well+Good',
+      lang: 'en',
+    },
+  ],
+  'devil-press': [
+    {
+      youtubeId: 'D63x11CLduQ',
+      title: 'Mejora tus DEVIL PRESS - CrossFit 2025',
+      channel: 'Dani WOD Zone',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'Cwxmji-3k40',
+      title: 'How to do a Dumbbell Devil Press with Jason Khalipa',
+      channel: 'Jason Khalipa',
+      lang: 'en',
+    },
+  ],
+  'renegade-row': [
+    {
+      youtubeId: 'z5SSGx8ZNRw',
+      title: 'EJECUTA CORRECTAMENTE EL REMO RENEGADO',
+      channel: 'Deportika Online',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'wTqlJ0aoJlM',
+      title: 'Renegade Row: Core & Back Builder',
+      channel: 'BuiltLean®',
+      lang: 'en',
+    },
+  ],
+  'dumbbell-push-press': [
+    { youtubeId: '4tCaD42ghlc', title: 'The Dumbbell Push Press', channel: 'CrossFit', lang: 'en' },
+    {
+      youtubeId: 'sElIkjcfyNY',
+      title: 'Dumbbell Push Press - How To',
+      channel: 'Bobby Maximus',
+      lang: 'en',
+    },
+  ],
+  'kettlebell-clean-press': [
+    {
+      youtubeId: 'ckjR4jYtuYc',
+      title: 'Kettlebell Clean and Press Variations - Nuffield Health',
+      channel: 'Nuffield Health',
+      lang: 'en',
+    },
+    {
+      youtubeId: 'LAjqej2yLFE',
+      title: 'Single-Arm Clean & Press Exercise : Kettlebell Workouts & Exercises',
+      channel: 'eHowFitness',
+      lang: 'en',
+    },
+  ],
+  'kettlebell-high-pull': [
+    {
+      youtubeId: 'OkLpueSAKrY',
+      title: 'How to Perform the Kettlebell High Pull | Full Movement Breakdown',
+      channel: 'Greg Brookes',
+      lang: 'en',
+    },
+    {
+      youtubeId: 'Li4g5p6s2eM',
+      title: 'How To: Kettlebell High-Pull',
+      channel: 'ScottHermanFitness',
+      lang: 'en',
+    },
+  ],
+  'turkish-get-up': [
+    {
+      youtubeId: 'FHXKZRoYCGA',
+      title: 'Levantamiento turco: cómo hacerlo paso a paso | Cuídate Plus',
+      channel: 'CuídatePlus',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'lpltjWHd0ek',
+      title: 'The Turkish Get-Up: The Ultimate Tutorial',
+      channel: 'Cat & Chau | Kettlebells',
+      lang: 'en',
+    },
+  ],
+  'wall-ball': [
+    {
+      youtubeId: 'EMcxcwwF0p0',
+      title: 'Cómo Hacer WALL BALLS en HYROX (Correctamente)',
+      channel: 'Bruno Bofarull - HYROX',
+      lang: 'es',
+    },
+    {
+      youtubeId: '_KfCGKfP1_g',
+      title: 'Wall Balls 101: Essential Tips for CrossFit Athletes',
+      channel: 'Misfit Athletics',
+      lang: 'en',
+    },
+  ],
+  'ball-slam': [
+    { youtubeId: 'xIGcuKdvxLw', title: 'BALL SLAM', channel: 'Pablo Pizzurno', lang: 'es' },
+    {
+      youtubeId: 'YFORkljMrEQ',
+      title: 'How to do Medicine Ball Slams for Core Strength and Conditioning',
+      channel: 'Seriously Strong Training',
+      lang: 'en',
+    },
+  ],
+  'battle-ropes': [
+    {
+      youtubeId: 'XLYh2lLCv-I',
+      title: '❌APRENDE A USAR LA BATTLE ROPE O CUERDA DE BATALLA ! ❌',
+      channel: 'Andres Henriquez Reyes',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'zw0OMi00X5g',
+      title: 'How to perform BATTLE ROPES - HOIST Fitness MotionCage Exercise',
+      channel: 'HOIST Fitness',
+      lang: 'en',
+    },
+  ],
+  'sled-push': [
+    {
+      youtubeId: '_prbhPS0WKg',
+      title: 'Empuje de trineo: paso a paso y sin lesiones | CuídatePlus',
+      channel: 'CuídatePlus',
+      lang: 'es',
+    },
+    {
+      youtubeId: '9XRRXaUpnLk',
+      title: 'How To Do The Sled Push The RIGHT Way! (AVOID MISTAKES!)',
+      channel: 'Mind Pump TV',
+      lang: 'en',
+    },
+  ],
+  'assault-bike': [
+    {
+      youtubeId: '3mfG0HAO88g',
+      title: 'COMO USAR LA AIRBIKE | PABLO PIZZURNO',
+      channel: 'Pablo Pizzurno',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'RPY7HTGfOiU',
+      title: 'How to Use an Assault Bike',
+      channel: 'Peak Human Performance',
+      lang: 'en',
+    },
+  ],
+  'ski-erg': [
+    {
+      youtubeId: 'OZko7zIz1SA',
+      title: 'SKIERG DE HYROX: CÓMO SE HACE | CuídatePlus',
+      channel: 'CuídatePlus',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'B0lIgT5PHc8',
+      title: 'SkiErgTechnique | Learn How to Use the SkiErg | Concept2',
+      channel: 'concept2usa',
+      lang: 'en',
+    },
+  ],
 }

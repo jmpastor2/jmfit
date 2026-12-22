@@ -9,6 +9,8 @@ blanco cálido y un dorado champán plano que solo marca lo que importa.
 - **El dorado es señal, no decoración.** Ocupa como mucho un 5–8 % de la pantalla: el botón
   principal, la serie activa, los récords, el progreso. Dorado plano (`--gold`), nunca degradados
   metálicos, brillos ni biseles.
+  Dos excepciones, siempre de un instante: el aviso de fin de descanso, que llena la pantalla en dorado para verse
+  desde el banco, y el destello al empezar un intervalo.
 - **Una cifra protagonista por bloque.** Kg, reps, tiempos y porcentajes en Barlow Condensed
   grande (`.readout`), con la unidad pequeña en gris al lado.
 - **Jerarquía por tipografía y espacio.** Pocas tarjetas, separadores de 1 px (`border-line`,
@@ -22,6 +24,16 @@ blanco cálido y un dorado champán plano que solo marca lo que importa.
 - **Datos honestos.** Nada inventado: si falta un dato se dice («sin datos todavía») y se explica
   cómo conseguirlo. Ningún número sin su fecha o su base de cálculo a mano.
 - **Texto entero.** 320 px de ancho funcionan; los nombres se parten en dos líneas.
+
+## Marca
+
+- **Símbolo**: tres láminas de metal que suben, cada una más caliente que la de abajo (`#8c7140`, `#c9a55c`,
+  `#f0dcab`), y que leídas juntas son una F. Siempre sobre negro, sin caja, borde ni sombra.
+- **Logotipo**: «FORJA» dibujada a mano con los mismos cortes en diagonal, no es una fuente. Blanco cálido.
+- `components/brand/Brand.tsx`: `BrandMark`, `Wordmark`, `BrandHero` (entrada y carga) y `BrandRow` (cabecera de Hoy).
+  Al cargar, las láminas laten por turnos: hacen de indicador.
+- Iconos, insignia de notificación y pantallas de arranque de iOS salen de `scripts/make_icons.py`, con las mismas
+  coordenadas: si cambia el dibujo, se cambian los dos.
 
 ## Tokens (`src/styles/globals.css`)
 
@@ -60,6 +72,9 @@ Radios pequeños: 6 px controles, 8 px botones y bloques, 10 px tarjetas (`.card
 - Bloque de datos: `.spec` arriba, cifra `.readout` grande, una línea gris que explica, y si ayuda
   un `Meter`/`Spark`/`LineChart`.
 - Listas: filas de 52 px separadas por `divide-line`, sin tarjeta por fila.
+- Medalla: un disco de pesas con su cifra (`rewards/Plate.tsx`); hierro, acero y cuatro dorados según el escalón. La que
+  falta por ganar, solo el contorno a trazos con lo que falta.
+- Entreno al reloj: pantalla completa negra, anillo con la cuenta y nombre del ejercicio legible a dos metros.
 - Hoja inferior para crear y editar; botón principal dorado en el pie (`footer`).
 
 ## Movimiento
@@ -74,4 +89,6 @@ El movimiento nunca mueve la maquetación. Tiempos y curvas en `globals.css`.
 - **Barra inferior**: la línea dorada viaja entre pestañas y se queda en la última en las pantallas interiores (`useTab`).
 - **Datos**: las barras crecen, los trazos se descubren de izquierda a derecha; nunca se mueve la maquetación.
 - **Aviso de carga**: una línea fina (`NavProgress`) solo si el código de la pantalla tarda.
+- **Golpes**: récord, medalla y subida de nivel sueltan chispas (`components/fx/Sparks.tsx`, lienzo que se apaga solo) y
+  suenan como un martillo. Nunca paran el uso: la serie siguiente se puede registrar a través.
 - `prefers-reduced-motion` lo apaga todo (comprobado: ninguna animación en curso al navegar).

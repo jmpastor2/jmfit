@@ -8,6 +8,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import type { Checkin, JournalDay, LoggedSet, Scan, UserGoal } from '@/domain/types'
+import { tagPaced } from '@/domain/training'
 import { useSession } from '@/features/auth/SessionProvider'
 import { WRITE_SCOPE } from '@/lib/queryClient'
 import { requireSupabase } from '@/lib/supabase'
@@ -395,8 +396,10 @@ export function useWorkouts() {
 /** Every logged set, oldest first. The engine derives records, progressions and volume from it. */
 export function useSets() {
   const uid = useUid()
+  const workouts = useWorkouts().data
   return useQuery({
     queryKey: ['sets', uid],
+    select: useCallback((sets: LoggedSet[]) => tagPaced(sets, workouts), [workouts]),
     queryFn: async ({ client }) => {
       const rows = await readWithPending(client, 'workout_sets', () =>
         fetchAll<SetRow>((from, to) =>

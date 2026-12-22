@@ -68,7 +68,7 @@ export function LibraryPage() {
           <p className="-mt-1 mb-3 px-1 text-[13px] text-muted">
             Variantes que han popularizado los divulgadores, con el porqué de cada una.
           </p>
-          <div className="hide-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1">
+          <div className="hide-scrollbar -mx-4 flex snap-x scroll-pl-4 gap-3 overflow-x-auto px-4 pb-1">
             {TRENDING.map((e) => (
               <TrendCard key={e.id} exercise={e} />
             ))}
@@ -82,7 +82,7 @@ export function LibraryPage() {
           <p className="-mt-1 mb-3 px-1 text-[13px] text-muted">
             Los ejercicios de {program?.name ?? 'tu programa'}. Mira el vídeo antes de cargar.
           </p>
-          <div className="hide-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1">
+          <div className="hide-scrollbar -mx-4 flex snap-x scroll-pl-4 gap-3 overflow-x-auto px-4 pb-1">
             {learn.map((e) => (
               <Link key={e.id} to={`/exercise/${e.id}`} className="w-[200px] shrink-0 snap-start">
                 <Thumb exercise={e} />

@@ -99,6 +99,33 @@ export interface Exercise {
 export type Goal = 'hypertrophy' | 'strength' | 'recomp' | 'cut' | 'maintenance' | 'glutes'
 export type Experience = 'novice' | 'intermediate' | 'advanced'
 
+/**
+ * How the sets of an exercise are done, beyond straight sets. The first two shape the load from
+ * set to set; the others add short sets after the last one (logged as `drop`).
+ */
+export type SetTechnique = 'pyramid' | 'reverse' | 'drop' | 'rest_pause' | 'myo'
+
+/** Clock-led workouts: work and rest by time, or as much as possible in one. */
+export type DynamicFormat = 'circuit' | 'tabata' | 'emom' | 'amrap' | 'ladder'
+export type DynamicLevel = 'soft' | 'medium' | 'hard'
+export type DynamicFocus = 'full' | 'upper' | 'lower' | 'core' | 'cardio'
+
+/** The clock a slot was done to; every slot of a dynamic block carries the same one. */
+export interface DynamicSpec {
+  format: DynamicFormat
+  level: DynamicLevel
+  focus?: DynamicFocus
+  /** Minutes chosen (0 for a ladder: it lasts what it lasts). */
+  minutes: number
+  /** Work and rest of each interval, seconds (circuit and tabata). */
+  workSec?: number
+  restSec?: number
+  /** Times through the list (circuit), or the first rung of a ladder. */
+  rounds?: number
+  /** Seconds it really took, once done. */
+  tookSec?: number
+}
+
 /** One exercise prescription inside a program day. */
 export interface Slot {
   id: string
@@ -112,6 +139,12 @@ export interface Slot {
   note?: string
   /** Same letter = superset, done back to back. */
   superset?: string
+  /** Absent: straight sets. */
+  technique?: SetTechnique
+  /** Short sets really done after the last one, when it ended before the usual number. */
+  minis?: number
+  /** Part of a dynamic block. */
+  dynamic?: DynamicSpec
 }
 
 export interface ProgramDay {
@@ -153,6 +186,12 @@ export interface LoggedSet {
   rir: number | null
   /** ISO timestamp the set was completed. */
   doneAt: string
+  /**
+   * Done to a clock, inside a dynamic block (told from the plan of its workout, not stored).
+   * Real work, but far from failure on purpose: it is no hard set for a muscle and says
+   * nothing about the load to use next time.
+   */
+  paced?: boolean
 }
 
 export interface Workout {

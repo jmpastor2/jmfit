@@ -17,9 +17,12 @@ export const MAX_EFFECTIVE_RIR = 4
 /** Weight of a set for a secondary muscle. */
 export const SECONDARY_FACTOR = 0.5
 
-/** True for sets that count towards weekly volume: hard kinds, reps ≥ 1, RIR ≤ 4 or unknown. */
+/**
+ * True for sets that count towards weekly volume: hard kinds, reps ≥ 1, RIR ≤ 4 or unknown.
+ * Sets done to a clock (dynamic blocks) are conditioning, not hard sets.
+ */
 export function isEffectiveSet(s: LoggedSet): boolean {
-  if (!EFFECTIVE_KINDS.has(s.kind)) return false
+  if (s.paced || !EFFECTIVE_KINDS.has(s.kind)) return false
   if (s.reps == null || !(s.reps >= 1)) return false
   return s.rir == null || s.rir <= MAX_EFFECTIVE_RIR
 }
@@ -85,19 +88,23 @@ export interface TonnageOptions {
   /** User bodyweight in kg, added to the load of bodyweight exercises. */
   bodyweight?: number | null
   /** Needed to know which exercises are bodyweight ones. */
-  exercisesById?: Record<string, Pick<Exercise, 'bodyweight'>>
+  exercisesById?: Record<string, Pick<Exercise, 'bodyweight' | 'timed'>>
 }
 
 /**
  * Tonnage (kg·reps) of the non-warm-up sets. For bodyweight exercises the logged weight is extra
  * load (lastre, null = 0) and `bodyweight` is added when both it and `exercisesById` are given;
- * otherwise only the lastre counts. Sets without reps add nothing.
+ * otherwise only the lastre counts. Sets without reps add nothing, and to the clock only what is
+ * held counts: a hundred air squats are not eight tonnes.
  */
 export function tonnage(sets: LoggedSet[], opts: TonnageOptions = {}): number {
   let total = 0
   for (const s of sets) {
     if (s.kind === 'warmup' || s.reps == null || !(s.reps > 0)) continue
-    const isBw = Boolean(opts.exercisesById?.[s.exerciseId]?.bodyweight)
+    const exercise = opts.exercisesById?.[s.exerciseId]
+    // By time, `reps` are seconds: they are not lifts.
+    if (exercise?.timed) continue
+    const isBw = Boolean(exercise?.bodyweight) && !s.paced
     const load = (s.weight ?? 0) + (isBw && opts.bodyweight ? opts.bodyweight : 0)
     if (!Number.isFinite(load) || load <= 0) continue
     total += load * s.reps

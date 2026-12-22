@@ -19,6 +19,7 @@ import {
   validate,
   type SettingsForm,
 } from './form'
+import { SoundSettings } from './SoundSettings'
 
 const EXPERIENCES: Experience[] = ['novice', 'intermediate', 'advanced']
 
@@ -211,12 +212,13 @@ export function SettingsPage() {
           </div>
         </Group>
 
-        <Group title="Descanso">
-          <ToggleRow
-            checked={form.restSound}
-            onChange={(v) => set('restSound', v)}
-            label="Sonido al acabar el descanso"
-            hint="Además de la vibración."
+        <Group title="Descanso y avisos">
+          <SoundSettings
+            on={form.restSound}
+            onToggle={(v) => {
+              set('restSound', v)
+              queued(update.mutateAsync({ restSound: v }))
+            }}
           />
           <RestPushToggle />
         </Group>
@@ -246,19 +248,20 @@ export function SettingsPage() {
         </Group>
       </div>
 
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),10px)+86px)] z-30">
-        <div className="mx-auto max-w-2xl px-4">
-          <Button
-            block
-            className="pointer-events-auto shadow-lg"
-            onClick={save}
-            disabled={!dirty}
-            loading={update.isPending}
-          >
-            {dirty ? 'Guardar cambios' : 'Guardado'}
-          </Button>
+      {(dirty || update.isPending) && (
+        <div className="page-in pointer-events-none fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),10px)+86px)] z-30">
+          <div className="mx-auto max-w-2xl px-4">
+            <Button
+              block
+              className="pointer-events-auto shadow-lg"
+              onClick={save}
+              loading={update.isPending}
+            >
+              Guardar cambios
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
     </>
   )
 }

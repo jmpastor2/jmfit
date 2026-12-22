@@ -67,6 +67,8 @@ export const router = withMotion(
               () => import('@/features/train/WorkoutPage'),
               'WorkoutPage',
             ),
+            screen('dynamic', () => import('@/features/dynamic/DynamicPage'), 'DynamicPage'),
+            screen('dynamic/play', () => import('@/features/dynamic/PlayPage'), 'PlayPage'),
             screen('programs', () => import('@/features/programs/ProgramsPage'), 'ProgramsPage'),
             screen(
               'programs/:programId',
@@ -89,6 +91,7 @@ export const router = withMotion(
             screen('more', () => import('@/features/more/MorePage'), 'MorePage'),
             { path: 'estado', element: <Navigate to="/body" replace /> },
             screen('goals', () => import('@/features/goals/GoalsPage'), 'GoalsPage'),
+            screen('rewards', () => import('@/features/rewards/RewardsPage'), 'RewardsPage'),
             screen('gym', () => import('@/features/gym/GymPage'), 'GymPage'),
             // A QR or NFC tag on a machine opens this: its exercise, settings and a start button.
             screen('m/:machineId', () => import('@/features/gym/MachinePage'), 'MachinePage'),
@@ -106,7 +109,7 @@ export const router = withMotion(
     },
   ]),
   TABS,
-  ['/session'],
+  ['/session', '/dynamic/play'],
 )
 
 export function App() {
