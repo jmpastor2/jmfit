@@ -7,6 +7,7 @@
  */
 import type { WorkoutFull } from '@/data/rows'
 import type { HealthWorkout, Muscle } from '@/domain/types'
+import { byText } from '@/lib/compare'
 
 const STRENGTH = new Set(['STRENGTH_TRAINING', 'WEIGHTLIFTING', 'WEIGHTS'])
 const NOT_TRAINING = new Set(['WALKING', 'HOUSEHOLD_CHORES'])
@@ -42,7 +43,7 @@ export function otherActivities(
       const t = Date.parse(h.startedAt)
       return !spans.some(([a, b]) => t >= a && t <= b)
     })
-    .toSorted((a, b) => b.startedAt.localeCompare(a.startedAt))
+    .toSorted((a, b) => byText(b.startedAt, a.startedAt))
 }
 
 /** «Fútbol», or the activity id made readable when the band gave no name. */

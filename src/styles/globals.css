@@ -34,6 +34,11 @@
 
 /* ---------- Tokens: black & gold (Forja is dark only) ---------- */
 :root {
+  /* Motion: a screen or a sheet travelling; something settling; a control landing with a touch
+     of overshoot. */
+  --ease-screen: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.3, 1.28, 0.5, 1);
   --bg: #0a0a0a;
   --halo-a: rgb(201 165 92 / 0.06);
   --halo-b: rgb(201 165 92 / 0.02);
@@ -276,6 +281,30 @@
     display: none;
   }
 
+  /* The lit piece of a control with several choices (the dock, a segmented pill), sliding to
+     the one chosen. */
+  .slide-thumb {
+    transition:
+      transform 0.32s var(--ease-spring),
+      opacity 0.2s ease-out;
+  }
+  /* A control giving under the finger, quick going down and soft coming back. */
+  .press {
+    transition-property: transform, color, background-color, opacity;
+    transition-duration: 0.22s;
+    transition-timing-function: var(--ease-out-soft);
+  }
+  .press:active {
+    transform: scale(0.95);
+    transition-duration: 0.08s;
+  }
+  /* Messages: down from the top edge, or up from the dock, and out the same way. */
+  .toast-in {
+    animation: toast-in 0.34s var(--ease-spring) both;
+  }
+  .toast-out {
+    animation: toast-out 0.18s ease-in both;
+  }
   .fade-up {
     animation: fade-up 0.22s ease-out both;
   }
@@ -285,9 +314,12 @@
 
   /* Motion that never moves the layout: opacity, scale and clipping only. */
 
-  /* A screen arriving. `backwards`: once done it leaves no trace (no stacking context). */
-  .page-in {
-    animation: fade-up 0.18s ease-out backwards;
+  /* A screen arriving where there are no view transitions to slide it in (see the end of this
+     file). `backwards`: once done it leaves no trace (no stacking context). */
+  @supports not (view-transition-name: none) {
+    .page-in {
+      animation: fade-up 0.18s ease-out backwards;
+    }
   }
   /* The set just logged: a gold wash that fades, and its check popping in. */
   .set-flash {
@@ -417,6 +449,25 @@
   }
 }
 
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--toast-from, -16px)) scale(0.96);
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--toast-from, -16px) / 2)) scale(0.97);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Reduced motion wins over any layer on purpose. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -443,4 +494,212 @@
    made the sheet look as if it jumped once it had landed. */
 dialog .fade-up {
   animation: none;
+}
+
+/* ---------- Screen transitions ---------- */
+/*
+ * Going from screen to screen, the browser slides a picture of the one being left against the
+ * new one. `data-nav` on <html> says which way (src/app/navigation.ts). Everything here runs on
+ * the compositor; the dock is its own layer, so it stays where the thumb expects it. Where the
+ * browser has no view transitions the screens simply change.
+ */
+.dock {
+  view-transition-name: dock;
+}
+/* Shortened, not removed: taking the name off would start the fade when it came back. */
+:root[data-arriving] .fade-up {
+  animation-duration: 0s;
+}
+/* Going back, the screen is as it was left: its charts are not drawn again. */
+:root[data-arriving][data-nav='back']
+  :is(.meter-grow, .bar-grow, .draw-line, .chart-reveal, .clip-reveal) {
+  animation-duration: 0s;
+  animation-delay: 0s !important;
+}
+/* Pictures only: a tap during the slide goes to the screen underneath, not to the picture. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.34s;
+  animation-timing-function: var(--ease-screen);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+/* The dock does not cross-fade with itself: what moves in it is its own highlight. */
+::view-transition-group(dock) {
+  z-index: 1;
+  animation: none;
+}
+::view-transition-old(dock) {
+  display: none;
+}
+::view-transition-new(dock) {
+  animation: none;
+}
+
+/* Between tabs: a short step to the side of the one tapped. */
+:root[data-nav^='tab']::view-transition-old(root),
+:root[data-nav='fade']::view-transition-old(root) {
+  animation: nav-leave 0.12s linear both;
+}
+:root[data-nav^='tab']::view-transition-new(root),
+:root[data-nav='fade']::view-transition-new(root) {
+  animation: nav-arrive 0.26s var(--ease-out-soft) 0.04s both;
+}
+:root[data-nav='tab-next'] {
+  --nav-from: 22px;
+}
+:root[data-nav='tab-prev'] {
+  --nav-from: -22px;
+}
+/* Into a screen it comes from the right over the one left behind; out of it, the way back. */
+:root[data-nav='forward']::view-transition-old(root) {
+  animation-name: nav-recede;
+}
+:root[data-nav='forward']::view-transition-new(root) {
+  animation-name: nav-cover;
+}
+:root[data-nav='back']::view-transition-old(root) {
+  z-index: 1;
+  animation-name: nav-uncover;
+}
+:root[data-nav='back']::view-transition-new(root) {
+  animation-name: nav-return;
+}
+/* A full-screen tool rises over the app and sinks back. */
+:root[data-nav='rise']::view-transition-old(root) {
+  animation: nav-dim 0.4s var(--ease-screen) both;
+}
+:root[data-nav='rise']::view-transition-new(root) {
+  animation: nav-rise 0.4s var(--ease-screen) both;
+}
+:root[data-nav='sink']::view-transition-old(root) {
+  z-index: 1;
+  animation: nav-sink 0.34s var(--ease-screen) both;
+}
+:root[data-nav='sink']::view-transition-new(root) {
+  animation: nav-undim 0.34s var(--ease-screen) both;
+}
+/* On a wide window a screen sliding across all of it is too much: they cross-fade. */
+@media (width > 760px) {
+  :root[data-nav]::view-transition-old(root) {
+    animation: nav-leave 0.12s linear both;
+  }
+  :root[data-nav]::view-transition-new(root) {
+    animation: nav-arrive 0.24s var(--ease-out-soft) both;
+  }
+}
+/* The phone already slid the page under the finger (swipe back). */
+:root[data-nav-native]::view-transition-group(*),
+:root[data-nav-native]::view-transition-old(*),
+:root[data-nav-native]::view-transition-new(*) {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+@keyframes nav-leave {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes nav-arrive {
+  from {
+    opacity: 0;
+    transform: translateX(var(--nav-from, 0));
+  }
+}
+@keyframes nav-cover {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes nav-recede {
+  to {
+    transform: translateX(-26%);
+    filter: brightness(0.55);
+  }
+}
+@keyframes nav-uncover {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes nav-return {
+  from {
+    transform: translateX(-26%);
+    filter: brightness(0.55);
+  }
+}
+@keyframes nav-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes nav-sink {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes nav-dim {
+  to {
+    transform: scale(0.94);
+    filter: brightness(0.45);
+  }
+}
+@keyframes nav-undim {
+  from {
+    transform: scale(0.94);
+    filter: brightness(0.45);
+  }
+}
+
+/* The next screen is taking its time (NavProgress): a line that creeps, never claims to be done. */
+.nav-progress {
+  transform-origin: left;
+  animation: nav-progress 8s cubic-bezier(0.1, 0.7, 0.2, 1) 0.18s both;
+}
+@keyframes nav-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.94);
+  }
+}
+
+/* ---------- Sheets ---------- */
+.sheet::backdrop {
+  background: rgb(0 0 0 / calc(0.65 * var(--dim, 1)));
+  animation: fade-in 0.3s ease-out;
+}
+/* A sheet on its way out: borrowed nodes over everything, untouchable (sheetMotion.ts). */
+.sheet-ghost {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: clip;
+  color: inherit;
+  background: transparent;
+  pointer-events: none;
+}
+.sheet-ghost * {
+  animation: none !important;
 }

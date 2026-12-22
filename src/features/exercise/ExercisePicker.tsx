@@ -7,6 +7,7 @@ import type { Exercise, Muscle } from '@/domain/types'
 import { suggestAlternatives } from './alternatives'
 import { ExerciseRow } from './ExerciseRow'
 import { useAllExercises } from './lookup'
+import { byName } from '@/lib/compare'
 
 export const MUSCLE_GROUPS: { label: string; muscles: Muscle[] }[] = [
   { label: 'Pecho', muscles: ['chest'] },
@@ -41,7 +42,7 @@ export function filterExercises(
         const bm = b.primary.includes(main) ? 0 : 1
         if (am !== bm) return am - bm
       }
-      return a.name.localeCompare(b.name, 'es')
+      return byName(a.name, b.name)
     })
 }
 

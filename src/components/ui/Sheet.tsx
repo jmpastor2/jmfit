@@ -2,6 +2,7 @@ import { clsx } from 'clsx'
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useDragToClose, useSlideAway } from './sheetMotion'
 
 export interface SheetProps {
   open: boolean
@@ -64,11 +65,16 @@ function useKeyboardViewport(active: boolean): Viewport | null {
 }
 
 /**
- * iOS-style bottom sheet. Uses a native <dialog> for focus trapping and Escape
+ * iOS-style bottom sheet: it slides in, follows a finger that drags its header down, and slides
+ * away however it is closed (see sheetMotion.ts). Uses a native <dialog> for focus trapping and Escape
  * handling, portalled to body so it escapes any transformed ancestor.
  */
 export function Sheet({ open, onClose, title, description, children, footer, tall }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null)
+  const frameRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  useSlideAway(open, frameRef)
+  const startDrag = useDragToClose(panelRef, onClose)
   const vp = useKeyboardViewport(open)
   // The panel is drawn off screen first and only then slides in. A keyframe animation that
   // starts when the dialog appears showed it in place for a frame on iOS before it slid in
@@ -145,7 +151,7 @@ export function Sheet({ open, onClose, title, description, children, footer, tal
       }}
       className={clsx(
         // No blur behind: blurring the whole page every frame of the slide made it stutter on phones.
-        'm-0 max-h-none max-w-none bg-transparent p-0 backdrop:bg-black/65',
+        'sheet m-0 max-h-none max-w-none bg-transparent p-0',
         // Never scrollable: focusing the panel while it is still below the screen made the
         // dialog scroll to it, and once it slid up it was left scrolled out of view (iOS).
         'fixed inset-0 h-full w-full overflow-clip overscroll-none',
@@ -153,6 +159,7 @@ export function Sheet({ open, onClose, title, description, children, footer, tal
     >
       {open && (
         <div
+          ref={frameRef}
           className="absolute inset-x-0 top-0 flex h-full w-full items-end justify-center overflow-clip sm:items-center"
           onScroll={(e) => {
             if (e.currentTarget.scrollTop) e.currentTarget.scrollTop = 0
@@ -160,6 +167,7 @@ export function Sheet({ open, onClose, title, description, children, footer, tal
           style={vp ? { height: vp.height, top: vp.top } : undefined}
         >
           <div
+            ref={panelRef}
             role="document"
             tabIndex={-1}
             data-entered={entered || undefined}
@@ -171,27 +179,32 @@ export function Sheet({ open, onClose, title, description, children, footer, tal
               vp?.keyboard ? 'h-full' : tall ? 'h-[92dvh]' : 'max-h-[92dvh]',
             )}
           >
-            <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-line-strong sm:hidden" />
-            <header className="flex items-start justify-between gap-3 px-5 pb-2 pt-3">
-              <div className="min-w-0">
-                {title && (
-                  <h2 className="break-words text-[19px] font-semibold leading-snug">{title}</h2>
-                )}
-                {description && (
-                  <p className="mt-0.5 break-words text-[13px] text-muted">{description}</p>
-                )}
-              </div>
-              {/* A 44 px target that takes the room of the 36 px it looks like. */}
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Cerrar"
-                className="-mr-2.5 -my-1 grid size-11 shrink-0 place-items-center rounded-full text-muted outline-none hover:bg-panel-2 focus-visible:ring-2 focus-visible:ring-signal/60 active:bg-panel-2"
-              >
-                <X className="size-5" />
-              </button>
-            </header>
-            <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">{children}</div>
+            {/* The whole top is the grip: a finger dragging it down takes the sheet with it. */}
+            <div onPointerDown={startDrag} className="shrink-0 touch-none select-none">
+              <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-line-strong sm:hidden" />
+              <header className="flex items-start justify-between gap-3 px-5 pb-2 pt-3">
+                <div className="min-w-0">
+                  {title && (
+                    <h2 className="break-words text-[19px] font-semibold leading-snug">{title}</h2>
+                  )}
+                  {description && (
+                    <p className="mt-0.5 break-words text-[13px] text-muted">{description}</p>
+                  )}
+                </div>
+                {/* A 44 px target that takes the room of the 36 px it looks like. */}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Cerrar"
+                  className="-mr-2.5 -my-1 grid size-11 shrink-0 place-items-center rounded-full text-muted outline-none hover:bg-panel-2 focus-visible:ring-2 focus-visible:ring-signal/60 active:bg-panel-2"
+                >
+                  <X className="size-5" />
+                </button>
+              </header>
+            </div>
+            <div data-sheet-body className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+              {children}
+            </div>
             {footer && (
               <footer
                 className={clsx(

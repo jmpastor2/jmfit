@@ -13,6 +13,7 @@ import type {
   Slot,
 } from '@/domain/types'
 import type { WorkoutFull } from '@/data/rows'
+import { byText } from '@/lib/compare'
 
 export const newId = () => crypto.randomUUID()
 
@@ -60,7 +61,7 @@ export function historyFor(
       sets: topSets(list.toSorted((a, b) => a.setIndex - b.setIndex)),
     }))
     .filter((h) => h.sets.length > 0)
-    .sort((a, b) => b.date.localeCompare(a.date))
+    .sort((a, b) => byText(b.date, a.date))
 }
 
 /** A set this much lighter than the heaviest of its session was a ramp-up or a drop set. */

@@ -30,6 +30,8 @@ interface Toast {
   tone: ToastTone
   message: string
   action?: ToastAction
+  /** Dismissed and on its way out: nothing in it answers any more. */
+  leaving?: boolean
 }
 
 interface ToastApi {
@@ -39,6 +41,8 @@ interface ToastApi {
 /** Long enough to read a line; an undo needs longer to be reached for. */
 const PLAIN_MS = 3200
 const ACTION_MS = 8000
+/** The way out, `.toast-out` in globals.css. */
+const LEAVE_MS = 180
 
 const ToastContext = createContext<ToastApi | null>(null)
 
@@ -61,7 +65,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<Toast[]>([])
   const seq = useRef(0)
 
-  const dismiss = useCallback((id: number) => setItems((xs) => xs.filter((x) => x.id !== id)), [])
+  const dismiss = useCallback((id: number) => {
+    setItems((xs) => xs.map((x) => (x.id === id ? { ...x, leaving: true } : x)))
+    window.setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== id)), LEAVE_MS)
+  }, [])
 
   const toast = useCallback(
     (message: string, tone: ToastTone = 'info', options: ToastOptions = {}) => {
@@ -91,7 +98,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             key={t.id}
             role="status"
             className={clsx(
-              'fade-up pointer-events-auto flex max-w-md items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-medium shadow-lg',
+              t.leaving ? 'toast-out' : 'toast-in',
+              'pointer-events-auto flex max-w-md items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-medium shadow-lg',
               tones[t.tone],
             )}
           >
@@ -140,13 +148,17 @@ function ActionToast({
   return (
     <div
       role="status"
-      className="fade-up pointer-events-auto flex w-full max-w-md items-center gap-2.5 rounded-[24px] bg-ink py-1.5 pl-4 pr-1.5 text-[13.5px] font-medium text-canvas shadow-lg"
+      className={clsx(
+        toast.leaving ? 'toast-out' : 'toast-in',
+        '[--toast-from:16px] pointer-events-auto flex w-full max-w-md items-center gap-2.5 rounded-[24px] bg-ink py-1.5 pl-4 pr-1.5 text-[13.5px] font-medium text-canvas shadow-lg',
+      )}
     >
       {icons[toast.tone === 'info' ? 'success' : toast.tone]}
       <span className="min-w-0 flex-1 text-balance py-1 leading-snug">{toast.message}</span>
       <button
         type="button"
         onClick={run}
+        disabled={toast.leaving}
         className="h-11 shrink-0 rounded-full bg-canvas px-4 text-[13.5px] font-semibold text-signal active:scale-95"
       >
         {action.label}

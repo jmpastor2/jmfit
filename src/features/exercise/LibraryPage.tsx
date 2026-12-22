@@ -6,9 +6,13 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Chip, SectionTitle } from '@/components/ui/primitives'
 import { useActiveProgram } from '@/data/hooks'
 import type { Exercise } from '@/domain/types'
+import { useLater } from '@/lib/useLater'
 import { ExerciseFilters, filterExercises } from './ExercisePicker'
 import { ExerciseRow, thumbUrl } from './ExerciseRow'
 import { useAllExercises, useExerciseLookup } from './lookup'
+
+/** Rows that fill the first screen; the other two hundred are drawn just after. */
+const ROWS_IN_VIEW = 8
 
 /** Training videos and the exercise catalog: learn the technique, open the history. */
 export function LibraryPage() {
@@ -21,6 +25,7 @@ export function LibraryPage() {
   const [trendOnly, setTrendOnly] = useState(false)
   const [preview, setPreview] = useState<string | null>(null)
   const nav = useNavigate()
+  const everything = useLater()
 
   const list = useMemo(
     () =>
@@ -119,7 +124,7 @@ export function LibraryPage() {
       </div>
 
       <ul className="divide-y divide-line">
-        {list.map((e) => (
+        {(everything ? list : list.slice(0, ROWS_IN_VIEW)).map((e) => (
           <ExerciseRow
             key={e.id}
             exercise={e}

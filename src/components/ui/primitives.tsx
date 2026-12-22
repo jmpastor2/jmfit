@@ -164,7 +164,7 @@ export function ToggleRow({
 /* ---------- Segmented control ---------- */
 /**
  * Pill with two to four choices. Each option is a full 44 px target that fills the height of
- * the track; the lit pill inside keeps the size it always had.
+ * the track; one lit pill slides between them.
  */
 export function Segmented<T extends string>({
   value,
@@ -179,41 +179,51 @@ export function Segmented<T extends string>({
   className?: string
   size?: 'sm' | 'md'
 }) {
+  const at = options.findIndex((o) => o.value === value)
   return (
     <div
       role="tablist"
       className={clsx(
-        'inline-flex h-[46px] w-full items-stretch rounded-full border border-line bg-panel-2',
+        'relative inline-flex h-[46px] w-full items-stretch rounded-full border border-line bg-panel-2',
         className,
       )}
     >
-      {options.map((o) => {
-        const active = o.value === value
-        return (
-          <button
-            key={o.value}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(o.value)}
-            className="group flex min-w-0 flex-1 items-center justify-center px-0.5 outline-none"
+      {at >= 0 && (
+        <span
+          aria-hidden
+          className="slide-thumb absolute inset-y-0 left-0 grid items-center px-0.5"
+          style={{ width: `${100 / options.length}%`, transform: `translateX(${at * 100}%)` }}
+        >
+          <span
+            className={clsx(
+              'rounded-full bg-panel shadow-[inset_0_0_0_1px_var(--line-strong)]',
+              size === 'sm' ? 'h-[34px]' : 'h-[38px]',
+            )}
+          />
+        </span>
+      )}
+      {options.map((o, i) => (
+        <button
+          key={o.value}
+          type="button"
+          role="tab"
+          aria-selected={i === at}
+          onClick={() => onChange(o.value)}
+          className="group relative flex min-w-0 flex-1 items-center justify-center px-0.5 outline-none"
+        >
+          <span
+            className={clsx(
+              'flex w-full min-w-0 items-center justify-center rounded-full px-2 font-semibold transition-colors duration-200 group-focus-visible:ring-2 group-focus-visible:ring-signal/60',
+              size === 'sm'
+                ? 'h-[34px] text-[clamp(11.5px,3.4vw,12.5px)]'
+                : 'h-[38px] text-[clamp(12px,3.7vw,14px)]',
+              i === at ? 'text-ink' : 'text-muted group-hover:text-ink-2',
+            )}
           >
-            <span
-              className={clsx(
-                'flex w-full min-w-0 items-center justify-center rounded-full px-2 font-semibold transition group-focus-visible:ring-2 group-focus-visible:ring-signal/60',
-                size === 'sm'
-                  ? 'h-[34px] text-[clamp(11.5px,3.4vw,12.5px)]'
-                  : 'h-[38px] text-[clamp(12px,3.7vw,14px)]',
-                active
-                  ? 'bg-panel text-ink shadow-[inset_0_0_0_1px_var(--line-strong)]'
-                  : 'text-muted group-hover:text-ink-2',
-              )}
-            >
-              <span className="min-w-0 whitespace-nowrap">{o.label}</span>
-            </span>
-          </button>
-        )
-      })}
+            <span className="min-w-0 whitespace-nowrap">{o.label}</span>
+          </span>
+        </button>
+      ))}
     </div>
   )
 }

@@ -244,7 +244,8 @@ export interface ChangeQuality {
 const fatKg = (s: Scan) =>
   s.grasaKg ?? (s.peso != null && s.grasa != null ? (s.peso * s.grasa) / 100 : null)
 const round1 = (n: number) => Math.round(n * 10) / 10
-const kg1 = (n: number) => `${n.toLocaleString('es-ES', { maximumFractionDigits: 1 })} kg`
+const oneDecimal = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 })
+const kg1 = (n: number) => `${oneDecimal.format(n)} kg`
 
 /**
  * What a change of weight between two scans was made of: fat or lean mass. Losing weight while

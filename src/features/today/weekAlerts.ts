@@ -13,6 +13,7 @@ import {
   weeklySetsByMuscle,
 } from '@/domain/training'
 import type { Exercise, LoggedSet, Muscle, ProgramDay } from '@/domain/types'
+import { byText } from '@/lib/compare'
 
 type MuscleInfo = Pick<Exercise, 'primary' | 'secondary'>
 type Lookup = (id: string) => MuscleInfo
@@ -131,7 +132,7 @@ export function volumeGaps(input: VolumeGapInput): VolumeGap[] {
       recoverDays: ahead.filter((day) => (setsByMuscle(day.slots, lookup)[m] ?? 0) > 0),
     })
   }
-  gaps.sort((x, y) => y.missing - x.missing || x.muscle.localeCompare(y.muscle))
+  gaps.sort((x, y) => y.missing - x.missing || byText(x.muscle, y.muscle))
   const focus = new Set(input.focus ?? [])
   const top = gaps.filter((g) => !focus.has(g.muscle)).slice(0, input.limit ?? 3)
   const keep = new Set([...top, ...gaps.filter((g) => focus.has(g.muscle))])
@@ -247,7 +248,7 @@ export function weekSkips(
       const t = Date.parse(w.startedAt)
       return w.endedAt && w.plan.length && t >= from && t < to
     })
-    .toSorted((a, b) => a.startedAt.localeCompare(b.startedAt))
+    .toSorted((a, b) => byText(a.startedAt, b.startedAt))
     .map((w) => sessionSkips(w, sets, lookup))
 }
 

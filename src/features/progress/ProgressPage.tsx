@@ -31,6 +31,7 @@ import {
 } from '@/features/exercise/stats'
 import { RepMaxTable } from './RepMaxTable'
 import { machineRow, muscleSets, progressTally, strengthRow, type WeekView } from './progressStats'
+import { byName } from '@/lib/compare'
 
 type View = 'strength' | 'volume' | 'records'
 
@@ -519,7 +520,7 @@ function RecordsView({ sets }: { sets: LoggedSet[] }) {
         .toSorted(
           (x, y) =>
             (y.b.e1rm?.value ?? 0) - (x.b.e1rm?.value ?? 0) ||
-            x.exercise.name.localeCompare(y.exercise.name, 'es'),
+            byName(x.exercise.name, y.exercise.name),
         ),
     [bests, lookup],
   )

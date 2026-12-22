@@ -22,6 +22,7 @@ import type { Exercise, LoggedSet, Muscle, PersonalRecord, Scan, Workout } from 
 import { deltaTone, metricDelta, type MetricDelta, type ScanMetric } from '@/features/body/scans'
 import { mainLifts, prTimeline, setE1rm } from '@/features/exercise/stats'
 import { formatInt, monthKey, monthLabel, PR_RANK } from '@/features/train/history'
+import { byText } from '@/lib/compare'
 
 const round1 = (n: number) => Math.round(n * 10) / 10
 
@@ -236,7 +237,7 @@ export function buildEvolution(input: EvolutionInput): Evolution {
   }
   for (const sc of input.scans) month(sc.date.slice(0, 7)).scans.push(sc)
 
-  const asc = [...map.values()].toSorted((a, b) => a.key.localeCompare(b.key))
+  const asc = [...map.values()].toSorted((a, b) => byText(a.key, b.key))
 
   // Per-month derived values, walking forward in time.
   const lastLift = new Map<string, number>()
@@ -559,7 +560,7 @@ export function compareMonths(ev: Evolution, aKey: string, bKey: string): Compar
     .toSorted(
       (x, y) =>
         Math.max(b.muscles[y] ?? 0, a.muscles[y] ?? 0) -
-          Math.max(b.muscles[x] ?? 0, a.muscles[x] ?? 0) || x.localeCompare(y),
+          Math.max(b.muscles[x] ?? 0, a.muscles[x] ?? 0) || byText(x, y),
     )
     .forEach((m) =>
       rows.push(row({ group: 'muscle', muscle: m }, a.muscles[m] ?? 0, b.muscles[m] ?? 0)),

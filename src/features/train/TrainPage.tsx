@@ -24,6 +24,7 @@ import {
   setsByWorkout,
   workoutMinutes,
 } from './history'
+import { byText } from '@/lib/compare'
 
 /** How many finished sessions the history shows before "Ver más". */
 const PAGE = 30
@@ -234,7 +235,7 @@ function History() {
     () =>
       (workoutsQ.data ?? [])
         .filter((w) => w.endedAt)
-        .toSorted((a, b) => b.startedAt.localeCompare(a.startedAt)),
+        .toSorted((a, b) => byText(b.startedAt, a.startedAt)),
     [workoutsQ.data],
   )
   const stats = useMemo(() => {

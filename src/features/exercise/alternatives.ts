@@ -5,6 +5,7 @@
  */
 import { EQUIPMENT_LABEL } from '@/content/exercises'
 import type { Exercise } from '@/domain/types'
+import { byName } from '@/lib/compare'
 
 export interface Alternative {
   exercise: Exercise
@@ -60,7 +61,7 @@ export function suggestAlternatives(
     .filter((c) => c.id !== base.id && !exclude.has(c.id) && c.equipment !== 'cardio')
     .map((c) => ({ exercise: c, score: score(base, c) }))
     .filter((x) => x.score >= 3)
-    .sort((a, b) => b.score - a.score || a.exercise.name.localeCompare(b.exercise.name, 'es'))
+    .sort((a, b) => b.score - a.score || byName(a.exercise.name, b.exercise.name))
 
   const out: Alternative[] = []
   const perEquipment = new Map<string, number>()

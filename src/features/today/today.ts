@@ -15,6 +15,7 @@ import {
 import type { LoggedSet, PersonalRecord, ProgramDay, Scan, UserGoal } from '@/domain/types'
 import { dayKeyOf, sameDayWorkouts } from '@/features/train/dayMatch'
 import { PR_RANK, recordsBySet } from '@/features/train/history'
+import { byText } from '@/lib/compare'
 
 const DAY_MS = 86_400_000
 const ms = (iso: string) => new Date(iso).getTime()
@@ -57,7 +58,7 @@ export function finishedToday(workouts: readonly WorkoutFull[], now: Date): Work
   return (
     workouts
       .filter((w) => w.endedAt && localDateKey(new Date(w.startedAt)) === today)
-      .toSorted((a, b) => b.startedAt.localeCompare(a.startedAt))[0] ?? null
+      .toSorted((a, b) => byText(b.startedAt, a.startedAt))[0] ?? null
   )
 }
 
@@ -132,7 +133,7 @@ export function recentRecords(sets: readonly LoggedSet[], now: Date, days = 14):
       }
     }
   }
-  return [...best.values()].toSorted((a, b) => b.date.localeCompare(a.date))
+  return [...best.values()].toSorted((a, b) => byText(b.date, a.date))
 }
 
 export interface ScanStatus {

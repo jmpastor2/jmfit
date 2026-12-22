@@ -4,6 +4,7 @@
  */
 import { addLocalDays, localDateKey } from '@/domain/training'
 import type { HealthDay } from '@/domain/types'
+import { byText } from '@/lib/compare'
 
 export type RecoveryMetric = 'sleepMin' | 'restingHr' | 'hrvMs' | 'steps'
 
@@ -55,7 +56,7 @@ export function recoveryStats(
     if (d.date >= from28) w28.push(v)
     if (d.date >= from7) w7.push(v)
   }
-  points.sort((a, b) => a.x.localeCompare(b.x))
+  points.sort((a, b) => byText(a.x, b.x))
   return { points, mean7: mean(w7), mean28: mean(w28), n7: w7.length, n28: w28.length }
 }
 

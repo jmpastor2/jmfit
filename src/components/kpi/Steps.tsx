@@ -38,8 +38,9 @@ export function Steps({
         return (
           <span key={i} data-kind={kind} className="flex min-w-[4px] flex-1 flex-col items-stretch">
             <span
-              className="rounded-[3px]"
+              className="bar-grow rounded-[3px]"
               style={{
+                animationDelay: `${i * 14}ms`,
                 height: height * level,
                 background:
                   kind === 'done'

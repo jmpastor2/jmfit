@@ -15,6 +15,7 @@ import {
 import type { Exercise, LoggedSet, Muscle, PersonalRecord } from '@/domain/types'
 import { lastSameDay, workoutKeyOf } from '@/features/train/dayMatch'
 import { PR_RANK } from '@/features/train/history'
+import { byText } from '@/lib/compare'
 
 export interface SessionTotals {
   /** Work sets (everything but warm-ups). */
@@ -66,7 +67,7 @@ export function sessionRecords(
     if (cur == null || s.exerciseIndex < cur) order.set(s.exerciseId, s.exerciseIndex)
   }
   const sorted = sessionSets.toSorted(
-    (a, b) => a.doneAt.localeCompare(b.doneAt) || a.setIndex - b.setIndex,
+    (a, b) => byText(a.doneAt, b.doneAt) || a.setIndex - b.setIndex,
   )
   const before = allSets.filter((s) => !ids.has(s.id))
   const best = new Map<string, PersonalRecord>()

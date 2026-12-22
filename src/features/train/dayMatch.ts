@@ -5,6 +5,7 @@
  * (Jaccard), preferring those with the same day name. Pure functions.
  */
 import type { WorkoutFull } from '@/data/rows'
+import { byText } from '@/lib/compare'
 
 /** Minimum Jaccard overlap of exercise ids for a session without the day id to match. */
 export const DAY_MATCH_MIN_OVERLAP = 0.6
@@ -81,7 +82,7 @@ export function sameDayWorkouts(
         (opts.includeUnfinished || w.endedAt) &&
         (opts.before == null || w.startedAt < opts.before),
     )
-    .toSorted((a, b) => b.startedAt.localeCompare(a.startedAt))
+    .toSorted((a, b) => byText(b.startedAt, a.startedAt))
 
   if (key.dayId) {
     const byId = pool.filter((w) => w.dayId === key.dayId)

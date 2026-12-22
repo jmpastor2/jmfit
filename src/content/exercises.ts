@@ -7,6 +7,7 @@
  */
 import type { Equipment, Exercise, Muscle } from '@/domain/types'
 import { EXERCISE_VIDEOS } from './videos'
+import { byName } from '@/lib/compare'
 
 export const MUSCLE_LABEL: Record<Muscle, string> = {
   chest: 'Pecho',
@@ -3231,9 +3232,7 @@ export function searchExercises(query: string): Exercise[] {
   return scored
     .sort(
       (a, b) =>
-        a.score - b.score ||
-        a.e.name.length - b.e.name.length ||
-        a.e.name.localeCompare(b.e.name, 'es'),
+        a.score - b.score || a.e.name.length - b.e.name.length || byName(a.e.name, b.e.name),
     )
     .map((s) => s.e)
 }

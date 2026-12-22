@@ -4,6 +4,7 @@
  */
 import { detectPRs, isEffectiveSet } from '@/domain/training'
 import type { LoggedSet, PersonalRecord, Slot, Workout } from '@/domain/types'
+import { byText } from '@/lib/compare'
 
 const SPANISH_MONTHS = [
   'enero',
@@ -108,7 +109,7 @@ export function groupByMonth<T extends Pick<Workout, 'startedAt' | 'endedAt'>>(
   const groups = new Map<string, T[]>()
   const sorted = workouts
     .filter((w) => w.endedAt)
-    .toSorted((a, b) => b.startedAt.localeCompare(a.startedAt))
+    .toSorted((a, b) => byText(b.startedAt, a.startedAt))
   for (const w of sorted) {
     const k = monthKey(w.startedAt)
     const list = groups.get(k)
@@ -137,7 +138,7 @@ export const countWork = (sets: readonly LoggedSet[]) =>
   sets.filter((s) => s.kind !== 'warmup').length
 
 const byTime = (a: LoggedSet, b: LoggedSet) =>
-  a.doneAt.localeCompare(b.doneAt) || a.exerciseIndex - b.exerciseIndex || a.setIndex - b.setIndex
+  byText(a.doneAt, b.doneAt) || a.exerciseIndex - b.exerciseIndex || a.setIndex - b.setIndex
 
 /**
  * Records broken by every set in the history, each set judged against the sets of the same

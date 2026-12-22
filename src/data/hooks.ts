@@ -44,6 +44,7 @@ import {
   type WorkoutRow,
 } from './rows'
 import { reportWriteError } from './writeErrors'
+import { byName, byText } from '@/lib/compare'
 
 export function useUid(): string {
   const { user } = useSession()
@@ -366,9 +367,9 @@ export function useProgramActions() {
 
 /* ───────────── Workouts & sets ───────────── */
 
-const byStartDesc = (a: WorkoutFull, b: WorkoutFull) => b.startedAt.localeCompare(a.startedAt)
+const byStartDesc = (a: WorkoutFull, b: WorkoutFull) => byText(b.startedAt, a.startedAt)
 const bySetOrder = (a: LoggedSet, b: LoggedSet) =>
-  a.doneAt.localeCompare(b.doneAt) || a.exerciseIndex - b.exerciseIndex || a.setIndex - b.setIndex
+  byText(a.doneAt, b.doneAt) || a.exerciseIndex - b.exerciseIndex || a.setIndex - b.setIndex
 
 export function useWorkouts() {
   const uid = useUid()
@@ -489,7 +490,7 @@ export function useScanActions() {
       qc.setQueryData<Scan[]>(['scans', uid], (prev = []) => {
         const map = new Map(prev.map((s) => [s.date, s]))
         for (const s of scans) map.set(s.date, s)
-        return [...map.values()].sort((a, b) => a.date.localeCompare(b.date))
+        return [...map.values()].sort((a, b) => byText(a.date, b.date))
       })
       await upsert({
         ...opts,
@@ -570,7 +571,7 @@ export function useCheckins() {
         if (error) throw error
         return data as CheckinRow[]
       })
-      return rows.map(toCheckin).toSorted((a, b) => b.date.localeCompare(a.date))
+      return rows.map(toCheckin).toSorted((a, b) => byText(b.date, a.date))
     },
   })
 }
@@ -581,7 +582,7 @@ export function useSaveCheckin() {
   return useCallback(
     async (c: Checkin, opts: WriteOptions = {}) => {
       qc.setQueryData<Checkin[]>(['checkins', uid], (prev = []) =>
-        [c, ...prev.filter((x) => x.date !== c.date)].sort((a, b) => b.date.localeCompare(a.date)),
+        [c, ...prev.filter((x) => x.date !== c.date)].sort((a, b) => byText(b.date, a.date)),
       )
       await upsert({
         ...opts,
@@ -616,7 +617,7 @@ export function useJournal() {
       })
       return rows
         .map((r) => ({ date: r.date, tags: r.tags ?? [] }))
-        .toSorted((a, b) => b.date.localeCompare(a.date))
+        .toSorted((a, b) => byText(b.date, a.date))
     },
   })
 }
@@ -628,7 +629,7 @@ export function useSaveJournal() {
     async (day: JournalDay, opts: WriteOptions = {}) => {
       qc.setQueryData<JournalDay[]>(['journal', uid], (prev = []) =>
         [day, ...prev.filter((x) => x.date !== day.date)].toSorted((a, b) =>
-          b.date.localeCompare(a.date),
+          byText(b.date, a.date),
         ),
       )
       await upsert({
@@ -749,7 +750,7 @@ export function useMachineActions() {
   const { qc, upsert, del } = useWrites()
   const save = useCallback(
     async (m: GymMachine, opts: WriteOptions = {}) => {
-      patchList(qc, ['machines', uid], [m], (a, b) => a.label.localeCompare(b.label, 'es'))
+      patchList(qc, ['machines', uid], [m], (a, b) => byName(a.label, b.label))
       await upsert({ ...opts, table: 'gym_machines', rows: [fromMachine(m)] })
     },
     [qc, uid, upsert],

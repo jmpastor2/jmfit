@@ -17,6 +17,7 @@
  */
 import type { Checkin, HealthDay, Readiness, ReadinessLevel } from '../types'
 import { formatDuration } from './format'
+import { byText } from '@/lib/compare'
 
 export interface ReadinessInput {
   today?: HealthDay | null
@@ -58,7 +59,7 @@ export function computeReadiness(input: ReadinessInput): Readiness {
   const cutoff = today?.date.slice(0, 10) ?? checkin?.date.slice(0, 10) ?? null
   const base = input.baseline
     .filter((d) => cutoff == null || d.date.slice(0, 10) < cutoff)
-    .toSorted((a, b) => b.date.localeCompare(a.date))
+    .toSorted((a, b) => byText(b.date, a.date))
     .slice(0, BASELINE_DAYS)
 
   const parts: { w: number; score: number }[] = []

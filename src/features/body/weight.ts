@@ -9,6 +9,7 @@
  */
 import { addLocalDays, formatNumber, localDateKey, startOfLocalDay } from '@/domain/training'
 import type { Goal, Scan, Workout } from '@/domain/types'
+import { byText } from '@/lib/compare'
 
 const DAY_MS = 86_400_000
 
@@ -62,7 +63,7 @@ export function dailyWeights(entries: readonly WeightEntry[]): WeightEntry[] {
     const cur = byDay.get(e.date)
     if (!cur || e.at >= cur.at) byDay.set(e.date, e)
   }
-  return [...byDay.values()].toSorted((a, b) => a.date.localeCompare(b.date))
+  return [...byDay.values()].toSorted((a, b) => byText(a.date, b.date))
 }
 
 /** Daily points whose day is within the last `days` local days, today included. */

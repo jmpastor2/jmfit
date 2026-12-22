@@ -1,6 +1,7 @@
 import { ChevronLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { backTo } from '@/app/navigation'
 
 export function PageHeader({
   title,
@@ -14,7 +15,7 @@ export function PageHeader({
   /** Silkscreen label above the title. */
   eyebrow?: ReactNode
   subtitle?: ReactNode
-  /** true → history back; string → navigate to path. */
+  /** Where the arrow goes: true, the previous screen; a path, that one (see `backTo`). */
   back?: boolean | string
   action?: ReactNode
   large?: boolean
@@ -27,7 +28,11 @@ export function PageHeader({
           <button
             type="button"
             aria-label="Atrás"
-            onClick={() => (typeof back === 'string' ? nav(back) : nav(-1))}
+            onClick={() => {
+              const to = backTo(back)
+              if (typeof to === 'number') nav(to)
+              else nav(to)
+            }}
             className="-ml-1.5 grid size-11 shrink-0 place-items-center rounded-full bg-panel-2 text-ink outline-none hover:bg-panel-3 focus-visible:ring-2 focus-visible:ring-signal/60"
           >
             <ChevronLeft className="size-5" />

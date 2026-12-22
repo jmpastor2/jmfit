@@ -5,6 +5,7 @@ import { computeReadiness, localDateKey } from '@/domain/training'
 import type { HealthDay, Readiness } from '@/domain/types'
 import { useNow } from '@/lib/useNow'
 import { useDayStates } from '@/features/state/useDayStates'
+import { byText } from '@/lib/compare'
 
 /**
  * Days of recovery data: the wearable's when synced, otherwise what was typed in the morning
@@ -21,7 +22,7 @@ export function useRecoveryDays(): HealthDay[] {
       const typed = byDate.get(h.date)
       byDate.set(h.date, typed ? mergeDays(h, typed) : h)
     }
-    return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date))
+    return [...byDate.values()].sort((a, b) => byText(a.date, b.date))
   }, [health, checkins])
 }
 

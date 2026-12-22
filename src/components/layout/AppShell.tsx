@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { WifiOff } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Navigate, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { prefetchCore, useProfile } from '@/data/hooks'
 import { AccessPending } from '@/features/access/AccessPending'
@@ -9,6 +9,7 @@ import { useSession } from '@/features/auth/SessionProvider'
 import { ActiveSessionBar } from '@/features/session/ActiveSessionBar'
 import { startRestAlarmSync } from '@/features/session/restAlarmSync'
 import { useOnline } from '@/lib/useOnline'
+import { NavProgress } from './NavProgress'
 import { Splash } from './Splash'
 import { TabBar } from './TabBar'
 
@@ -41,6 +42,7 @@ export function AppShell() {
 
   return (
     <div className="min-h-dvh">
+      <NavProgress />
       {!online && (
         <div className="safe-top flex items-center justify-center gap-2 bg-warn-soft px-4 py-1.5 text-[12.5px] font-medium text-warn">
           <WifiOff className="size-3.5" /> Sin conexión: todo se guarda y se envía al volver
@@ -88,7 +90,8 @@ function useScrollMemory() {
   const navType = useNavigationType()
   const positions = useRef(new Map<string, number>())
 
-  useEffect(() => {
+  // Before the paint, so the picture the transition takes of the new screen is of the right part.
+  useLayoutEffect(() => {
     const key = location.key
     const saved = positions.current.get(key)
     window.scrollTo(0, navType === 'POP' && saved !== undefined ? saved : 0)

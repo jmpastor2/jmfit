@@ -5,6 +5,7 @@
  */
 import type { LoggedSet, PersonalRecord } from '../types'
 import { MAX_EFFECTIVE_REPS, estimate1RM } from './e1rm'
+import { byText } from '@/lib/compare'
 
 interface ValidSet extends LoggedSet {
   weight: number
@@ -135,7 +136,7 @@ export interface ExerciseBests {
  * Warm-ups and invalid sets are excluded.
  */
 export function bestsByExercise(sets: LoggedSet[]): Record<string, ExerciseBests> {
-  const sorted = sets.filter(isRecordEligible).toSorted((a, b) => a.doneAt.localeCompare(b.doneAt))
+  const sorted = sets.filter(isRecordEligible).toSorted((a, b) => byText(a.doneAt, b.doneAt))
   const out: Record<string, ExerciseBests> = {}
   for (const s of sorted) {
     const b = (out[s.exerciseId] ??= {
@@ -204,7 +205,7 @@ export function sessionVolumePR(
     const prev = best.has(exerciseId) ? round3(best.get(exerciseId) ?? 0) : null
     if (prev == null ? !opts.includeFirst : vol <= prev + EPS) continue
     const lastSet = [...list].toSorted(
-      (a, b) => a.doneAt.localeCompare(b.doneAt) || a.setIndex - b.setIndex,
+      (a, b) => byText(a.doneAt, b.doneAt) || a.setIndex - b.setIndex,
     )[list.length - 1]
     if (!lastSet) continue
     out.push({

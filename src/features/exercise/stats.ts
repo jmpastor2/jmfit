@@ -5,6 +5,7 @@
 import { detectPRs, estimate1RM, isRecordEligible, localDateKey } from '@/domain/training'
 import { STRENGTH_STANDARDS } from '@/content/standards'
 import type { Equipment, Exercise, LoggedSet, PersonalRecord, Scan, Workout } from '@/domain/types'
+import { byName, byText } from '@/lib/compare'
 
 const DAY_MS = 86_400_000
 const round1 = (n: number) => Math.round(n * 10) / 10
@@ -48,9 +49,7 @@ export function exerciseSessions(
     list.sort(
       // own array, built above
       (a, b) =>
-        a.exerciseIndex - b.exerciseIndex ||
-        a.setIndex - b.setIndex ||
-        a.doneAt.localeCompare(b.doneAt),
+        a.exerciseIndex - b.exerciseIndex || a.setIndex - b.setIndex || byText(a.doneAt, b.doneAt),
     )
     let bestE1rm: number | null = null
     let bestSet: LoggedSet | null = null
@@ -72,7 +71,7 @@ export function exerciseSessions(
       bestSet,
     })
   }
-  return out.toSorted((a, b) => b.date.localeCompare(a.date))
+  return out.toSorted((a, b) => byText(b.date, a.date))
 }
 
 /** Points (oldest first) of the best e1RM of each session. */
@@ -82,7 +81,7 @@ export function e1rmSeries(
   return sessions
     .filter((s) => s.bestE1rm != null)
     .map((s) => ({ date: s.date, value: s.bestE1rm! }))
-    .toSorted((a, b) => a.date.localeCompare(b.date))
+    .toSorted((a, b) => byText(a.date, b.date))
 }
 
 /**
@@ -184,9 +183,7 @@ function liftsOfKind(
   }
   return [...sessions.entries()]
     .map(([id, ws]) => ({ exercise: lookup(id), sessions: ws.size }))
-    .toSorted(
-      (a, b) => b.sessions - a.sessions || a.exercise.name.localeCompare(b.exercise.name, 'es'),
-    )
+    .toSorted((a, b) => b.sessions - a.sessions || byName(a.exercise.name, b.exercise.name))
 }
 
 /**
@@ -232,7 +229,7 @@ export function bestSetSeries(
     const b = bestSetOf(s.sets)
     if (b) out.push({ date: s.date, value: b.weight!, reps: b.reps! })
   }
-  return out.toSorted((a, b) => a.date.localeCompare(b.date))
+  return out.toSorted((a, b) => byText(a.date, b.date))
 }
 
 /** Best set of an exercise over the `days` days ending at `at` (inclusive). */
@@ -260,7 +257,7 @@ export function bestSetInWindow(
 export function prTimeline(sets: readonly LoggedSet[]): PersonalRecord[] {
   const sorted = sets
     .filter(isRecordEligible)
-    .toSorted((a, b) => a.doneAt.localeCompare(b.doneAt) || a.setIndex - b.setIndex)
+    .toSorted((a, b) => byText(a.doneAt, b.doneAt) || a.setIndex - b.setIndex)
   const prior = new Map<string, LoggedSet[]>()
   const out: PersonalRecord[] = []
   for (const s of sorted) {

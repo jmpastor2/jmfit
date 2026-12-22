@@ -5,6 +5,7 @@
  * over two columns) is read as 78.4. Pure: no DOM, no clock.
  */
 import type { Scan } from '@/domain/types'
+import { byText } from '@/lib/compare'
 
 /** kJ → kcal. */
 export const KJ_PER_KCAL = 4.184
@@ -132,6 +133,6 @@ export function parseBoditraxCsv(text: string): BoditraxParse {
       ...s,
       grasa: s.grasaKg !== null && s.peso ? round1((s.grasaKg / s.peso) * 100) : null,
     }))
-    .sort((a, b) => a.date.localeCompare(b.date))
+    .sort((a, b) => byText(a.date, b.date))
   return { scans, skipped }
 }

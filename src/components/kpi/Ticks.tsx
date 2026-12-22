@@ -51,12 +51,13 @@ export function Ticks({
                 data-state={state}
                 data-today={today || undefined}
                 className={clsx(
-                  'w-full rounded-[3px]',
+                  'bar-grow w-full rounded-[3px]',
                   state === 'rest' && 'shadow-[inset_0_0_0_1px_var(--line-strong)]',
                   state === 'missed' &&
                     'shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--danger)_55%,transparent)]',
                 )}
                 style={{
+                  animationDelay: `${i * 14}ms`,
                   height: state === 'none' || state === 'rest' ? '45%' : '100%',
                   background: FILL[state],
                 }}

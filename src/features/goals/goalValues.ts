@@ -20,6 +20,7 @@ import {
   exerciseSessions,
   latestBodyweight,
 } from '@/features/exercise/stats'
+import { byText } from '@/lib/compare'
 
 const DAY_MS = 86_400_000
 
@@ -157,7 +158,7 @@ export function goalHistory(
       }
       return [...pts.entries()]
         .map(([date, value]) => ({ date, value }))
-        .toSorted((a, b) => a.date.localeCompare(b.date))
+        .toSorted((a, b) => byText(a.date, b.date))
     }
     case 'bodyfat':
     case 'muscle': {
