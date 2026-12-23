@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import type { SetTarget } from '../types'
-import { miniTargets, minisOf, nextInShape, shapeWork, techniquesFor } from './technique'
+import type { LoggedSet, SetTarget } from '../types'
+import {
+  learnShape,
+  miniTargets,
+  minisOf,
+  nextInShape,
+  shapeLike,
+  shapeWork,
+  techniquesFor,
+  topsOf,
+} from './technique'
 
 const bench = { increment: 2.5, equipment: 'barbell' as const }
 const work = (n: number, weight: number | null = 80): SetTarget[] =>
@@ -39,7 +48,75 @@ describe('shapeWork', () => {
   })
 })
 
+/** A session as it was done: load × reps. */
+const climbed = (...sets: [number, number][]) => ({
+  date: '2026-12-23T20:00:00Z',
+  sets: [],
+  climb: sets.map(([weight, reps], i): LoggedSet => ({
+    id: `c${i}`,
+    workoutId: 'w',
+    exerciseId: 'press',
+    exerciseIndex: 0,
+    setIndex: i,
+    kind: 'work',
+    weight,
+    reps,
+    rir: 1,
+    doneAt: '2026-12-23T20:00:00Z',
+  })),
+})
+
+describe('learnShape', () => {
+  it('reads the pyramid from the last session that climbed', () => {
+    const flat = climbed([80, 8], [80, 8], [80, 7])
+    const up = climbed([50, 14], [70, 12], [90, 8], [100, 6])
+    expect(learnShape([flat, up], 'pyramid')?.map((s) => s.weight)).toEqual([50, 70, 90, 100])
+    expect(learnShape([up], 'reverse')).toBeNull()
+    expect(learnShape([climbed([100, 6], [80, 10], [70, 12])], 'reverse')).toHaveLength(3)
+  })
+  it('says nothing without a real climb', () => {
+    expect(learnShape([climbed([80, 8], [80, 8])], 'pyramid')).toBeNull()
+    expect(learnShape([climbed([50, 10], [100, 5], [60, 10], [100, 5])], 'pyramid')).toBeNull()
+    expect(learnShape([], 'pyramid')).toBeNull()
+  })
+})
+
+describe('shapeLike', () => {
+  const mine = learnShape([climbed([50, 14], [70, 12], [90, 8], [100, 6])], 'pyramid')!
+  const loads = (heavy: SetTarget[], count: number) =>
+    shapeLike(mine, heavy, count, { increment: 5, equipment: 'machine' }).map((t) => t.weight)
+
+  it('repeats the steps as they were while the top is the same', () => {
+    const p = shapeLike(mine, work(1, 100), 4, { increment: 5, equipment: 'machine' })
+    expect(p.map((t) => t.weight)).toEqual([50, 70, 90, 100])
+    expect(p.map((t) => t.repMin)).toEqual([14, 12, 8, 6])
+  })
+  it('keeps the plates of the light steps when only the top goes up', () => {
+    expect(loads(work(1, 105), 4)).toEqual([50, 70, 90, 105])
+  })
+  it('spreads the steps with fewer sets and repeats the top with more', () => {
+    expect(loads(work(1, 100), 3)).toEqual([50, 90, 100])
+    expect(loads(work(1, 100), 2)).toEqual([50, 100])
+    expect(loads(work(1, 100), 5)).toEqual([50, 70, 90, 100, 100])
+  })
+  it('gives each set at the top its own target', () => {
+    const two = learnShape([climbed([40, 12], [60, 12], [80, 9], [80, 6])], 'pyramid')
+    expect(topsOf(two)).toBe(2)
+    const heavy = [
+      { ...work(1, 80)[0]!, repMin: 10 },
+      { ...work(1, 80)[0]!, repMin: 7 },
+    ]
+    const p = shapeLike(two!, heavy, 4, bench)
+    expect(p.map((t) => `${t.weight}×${t.repMin}`)).toEqual(['40×12', '60×12', '80×10', '80×7'])
+  })
+})
+
 describe('nextInShape', () => {
+  it('never asks for more than the top of the day because a light step was heavier', () => {
+    const [, , c, d] = shapeWork(work(4), 'pyramid', bench)
+    expect(nextInShape(d!, c!, { weight: 80 }, 80).weight).toBe(80)
+    expect(nextInShape(d!, c!, { weight: 85 }, 80).weight).toBe(85)
+  })
   it('moves the rest of the pyramid with the load really used', () => {
     const [a, b] = shapeWork(work(4), 'pyramid', bench)
     expect(nextInShape(b!, a!, { weight: 70 }).weight).toBe(75)

@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import type { LoggedSet } from '@/domain/types'
 import {
   estimateMinutes,
+  extraMinutes,
   formatInt,
   formatLongDate,
   groupByMonth,
+  minutesAtPace,
   prescription,
   recordsBySet,
   signed,
@@ -98,5 +100,51 @@ describe('recordsBySet', () => {
     expect(map.get('b')?.map((p) => p.kind)).toEqual(['e1rm', 'weight'])
     expect(map.has('c')).toBe(false)
     expect(map.has('d')).toBe(false)
+  })
+})
+
+describe('the pace of the person', () => {
+  const lookup = () => ({ restSec: 120 })
+  const day = (id: string, minutes: number, count = 15) => {
+    const startedAt = `2026-12-${id}T18:00:00.000Z`
+    return {
+      workout: {
+        id,
+        startedAt,
+        endedAt: new Date(Date.parse(startedAt) + minutes * 60_000).toISOString(),
+      },
+      sets: Array.from({ length: count }, (_, i): LoggedSet => ({
+        id: `${id}-${i}`,
+        workoutId: id,
+        exerciseId: 'press',
+        exerciseIndex: 0,
+        setIndex: i,
+        kind: 'work',
+        weight: 60,
+        reps: 8,
+        rir: 1,
+        doneAt: startedAt,
+      })),
+    }
+  }
+  const slots = [
+    { id: 's', exerciseId: 'press', sets: 15, repMin: 6, repMax: 10, rir: 2, restSec: 240 },
+  ]
+  it('adds what the last sessions took over their sets and rests', () => {
+    // 15 × (40 + 120) = 40 min; they took 60, 62 and 70.
+    const days = [day('10', 60), day('15', 70), day('20', 62)]
+    const extra = extraMinutes(
+      days.map((d) => d.workout),
+      days.flatMap((d) => d.sets),
+      lookup,
+    )
+    expect(extra).toBe(22)
+    // Resting longer by plan does not count twice.
+    expect(minutesAtPace(slots, extra, lookup)).toBe(62)
+  })
+  it('goes by the plan with too little to say', () => {
+    const one = day('10', 60)
+    expect(extraMinutes([one.workout], one.sets, lookup)).toBeNull()
+    expect(minutesAtPace(slots, null, lookup)).toBe(estimateMinutes(slots))
   })
 })

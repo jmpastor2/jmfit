@@ -246,3 +246,66 @@ it('turns the routines into a program that keeps their order', () => {
   const ids = p.days.flatMap((d) => [d.id, ...d.slots.map((s) => s.id)])
   expect(new Set(ids).size).toBe(ids.length)
 })
+
+it('keeps a movement done every time, whichever the machine', () => {
+  const chest = (incline: string, second: Done): Done[] => [
+    ['plate-loaded-chest-press', 4],
+    [incline, 4],
+    ['low-cable-fly', 3],
+    second,
+  ]
+  const { workouts, sets } = all([
+    session('2026-12-01', chest('smith-incline-press', ['triceps-pushdown', 3])),
+    session('2026-12-07', chest('incline-dumbbell-press', ['dumbbell-fly', 3])),
+    session('2026-12-20', chest('plate-loaded-incline-press', ['triceps-pushdown', 3])),
+  ])
+  const [r] = ownRoutines(workouts, sets, lookup, NOW)
+  // Three inclines, once each: the last one done has the place.
+  expect(r!.slots.map((s) => s.exerciseId)).toEqual([
+    'plate-loaded-chest-press',
+    'plate-loaded-incline-press',
+    'low-cable-fly',
+    'triceps-pushdown',
+  ])
+})
+
+describe('a routine learns from how it was done', () => {
+  const PUSH: Done[] = [
+    ['plate-loaded-chest-press', 4],
+    ['plate-loaded-incline-press', 4],
+    ['low-cable-fly', 3],
+  ]
+  it('follows the order of the clock and keeps the rest chosen', () => {
+    const day = (date: string) => {
+      const s = session(date, PUSH)
+      // The incline went first: the other machine was taken.
+      const order = [1, 0, 2]
+      return {
+        workout: {
+          ...s.workout,
+          plan: PUSH.map(([exerciseId], i) => ({
+            id: `s${i}`,
+            exerciseId,
+            sets: 4,
+            repMin: 6,
+            repMax: 10,
+            rir: 2,
+            restSec: 225,
+          })),
+        },
+        sets: s.sets.map((x) => ({
+          ...x,
+          doneAt: `${date}T18:${order[x.exerciseIndex]}${x.setIndex}:00.000Z`,
+        })),
+      }
+    }
+    const { workouts, sets } = all([day('2026-12-14'), day('2026-12-20')])
+    const [r] = ownRoutines(workouts, sets, lookup, NOW)
+    expect(r!.slots.map((s) => s.exerciseId)).toEqual([
+      'plate-loaded-incline-press',
+      'plate-loaded-chest-press',
+      'low-cable-fly',
+    ])
+    expect(r!.slots.every((s) => s.restSec === 225)).toBe(true)
+  })
+})

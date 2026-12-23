@@ -42,10 +42,11 @@ import {
   type ExerciseBlock,
   type RowState,
 } from './model'
+import { ownRests, restToOffer, withOwnRest } from './ownRest'
 import { RecordBurst, type Burst } from './RecordBurst'
 import { RestPanel } from './RestPanel'
 import { fmtClock, restTimer, type RestState } from './restTimer'
-import { saveDraft, saveFocus, savedFocus } from './sessionUi'
+import { declineOwnRest, ownRestDeclined, saveDraft, saveFocus, savedFocus } from './sessionUi'
 import { targetText } from './setText'
 
 /**
@@ -135,6 +136,7 @@ function Session({ workout }: { workout: WorkoutFull }) {
         deload: workout.deload,
         readiness: readiness.level,
         bodyweight: workout.bodyweight,
+        lookup,
       })
     },
     [workout, lookup, sets, workouts, readiness.level],
@@ -267,6 +269,34 @@ function Session({ workout }: { workout: WorkoutFull }) {
     if (finished && next) setFocus(next.index)
     holdActiveSet()
     queued(saveSets([set]))
+  }
+
+  // The rest really taken, when it is far from the planned one: offered in the rest panel.
+  const [declined, setDeclined] = useState(ownRestDeclined)
+  const own = useMemo(() => ownRests(sets, workouts, lookup), [sets, workouts, lookup])
+  const lastDone = logged.reduce<LoggedSet | null>(
+    (m, s) => (!m || s.doneAt > m.doneAt ? s : m),
+    null,
+  )
+  const resting =
+    lastDone && lastDone.kind === 'work' ? workout.plan[lastDone.exerciseIndex] : undefined
+  const restSec = declined ? null : restToOffer(resting, own)
+  const applyOwnRest = (sec: number, from: Slot) => {
+    const before = workout.plan
+    restTimer.add(sec - from.restSec)
+    queued(saveWorkout({ ...workout, plan: withOwnRest(before, own) }))
+    // On a day of the program, the program too: otherwise it would be offered every week.
+    const day = program?.days.find((d) => d.id === workout.dayId)
+    if (program && day)
+      queued(
+        saveProgram({
+          ...program,
+          days: program.days.map((d) =>
+            d.id === day.id ? { ...d, slots: withOwnRest(d.slots, own) } : d,
+          ),
+        }),
+      )
+    toast('Los descansos de esta sesión, a tu ritmo. Se guardan para la próxima.', 'success')
   }
 
   /** The short sets of a technique ended before the usual number: the exercise is done. */
@@ -502,7 +532,20 @@ function Session({ workout }: { workout: WorkoutFull }) {
         </Button>
       </div>
 
-      <RestPanel />
+      <RestPanel
+        offer={
+          restSec != null && resting
+            ? {
+                sec: restSec,
+                onUse: () => applyOwnRest(restSec, resting),
+                onDismiss: () => {
+                  declineOwnRest()
+                  setDeclined(true)
+                },
+              }
+            : null
+        }
+      />
       <RecordBurst burst={burst} onEnd={endBurst} />
 
       <ExercisePicker

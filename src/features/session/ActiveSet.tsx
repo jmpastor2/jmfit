@@ -128,7 +128,8 @@ export function ActiveSet({
       {exercise.timed ? (
         <HoldTimer seconds={reps} onSeconds={changeReps} target={t.repMin} />
       ) : (
-        <div className="grid grid-cols-2 gap-3">
+        // The load takes more room than the reps: «102,5» has to fit on a small phone.
+        <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-2">
           <Stepper
             label={exercise.bodyweight ? 'Lastre kg' : model.label}
             value={weight}
@@ -300,7 +301,7 @@ function Stepper({
           type="button"
           onClick={onMinus}
           aria-label={`Menos ${label}`}
-          className="grid w-11 place-items-center text-ink-2 active:bg-panel-3"
+          className="grid w-8 shrink-0 place-items-center text-ink-2 active:bg-panel-3 min-[360px]:w-10 min-[400px]:w-11"
         >
           <Minus className="size-4" />
         </button>
@@ -310,13 +311,16 @@ function Stepper({
           inputMode={decimal ? 'decimal' : 'numeric'}
           aria-label={label}
           data-big
-          className="readout min-w-0 flex-1 bg-transparent text-center text-[28px] font-semibold outline-none"
+          className={clsx(
+            'readout min-w-0 flex-1 bg-transparent text-center font-semibold outline-none',
+            value.length > 4 ? 'text-[24px]' : 'text-[28px]',
+          )}
         />
         <button
           type="button"
           onClick={onPlus}
           aria-label={`Más ${label}`}
-          className="grid w-11 place-items-center text-ink-2 active:bg-panel-3"
+          className="grid w-8 shrink-0 place-items-center text-ink-2 active:bg-panel-3 min-[360px]:w-10 min-[400px]:w-11"
         >
           <Plus className="size-4" />
         </button>

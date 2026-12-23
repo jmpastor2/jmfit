@@ -76,7 +76,7 @@ describe('formatRepScheme', () => {
   it('compresses uniform schemes', () => {
     expect(formatRepScheme([10, 10, 10, 10])).toBe('4×10')
     expect(formatRepScheme([9, 9, 8, 8])).toBe('9-9-8-8')
-    expect(formatRepScheme([12])).toBe('1×12')
+    expect(formatRepScheme([12])).toBe('12')
     expect(formatRepScheme([])).toBe('')
   })
 })
@@ -210,7 +210,7 @@ describe('recommend · add_weight', () => {
       history: [session('d', [set(20, 10, 2)])],
     })
     expect(r.reason).toBe('add_weight')
-    expect(r.message).toContain('1×10')
+    expect(r.message).toContain('completaste 10 reps a RIR 2')
     expect(r.work).toHaveLength(1)
   })
 

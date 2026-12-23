@@ -225,6 +225,99 @@ describe('historyFor with a pyramid', () => {
   })
 })
 
+describe('a pyramid of the person', () => {
+  const press: Exercise = { ...bench, id: 'bench-press', equipment: 'machine', increment: 5 }
+  const done = [
+    set('p', 0, 50, 14, 1),
+    set('p', 1, 70, 12, 1),
+    set('p', 2, 90, 8, 1),
+    set('p', 3, 100, 6, 1),
+  ]
+  const build = (over: Partial<Parameters<typeof buildBlock>[0]> = {}) =>
+    buildBlock({
+      index: 0,
+      slot: { ...slot, sets: 4, repMin: 6, repMax: 10, technique: 'pyramid' },
+      exercise: press,
+      history: historyFor('bench-press', done, [workout('p', '2026-12-23T20:22:00Z')], null),
+      logged: [],
+      deload: false,
+      readiness: 'normal',
+      bodyweight: 76,
+      ...over,
+    })
+  const loads = (b: ReturnType<typeof buildBlock>) => b.rows.map((r) => r.target.weight)
+
+  it('comes back as it was done, with one more rep at the top and no warm-up before it', () => {
+    const b = build()
+    expect(loads(b)).toEqual([50, 70, 90, 100])
+    expect(b.rows.map((r) => r.target.repMin)).toEqual([14, 12, 8, 7])
+    expect(b.recommendation.message).toBe(
+      'En la fuerte: mantén 100 kg y busca 7 reps (la última vez 6 a RIR 1).',
+    )
+    expect(b.recommendation.last?.sets).toHaveLength(4)
+  })
+  it('goes up when the heavy set reaches the top of the range', () => {
+    const strong = [...done.slice(0, 3), set('p', 3, 100, 10, 2)]
+    const b = build({
+      history: historyFor('bench-press', strong, [workout('p', '2026-12-23T20:22:00Z')], null),
+    })
+    expect(loads(b)).toEqual([50, 70, 90, 105])
+    expect(b.recommendation.reason).toBe('add_weight')
+  })
+  it('does not raise the top after an extra set or a heavier step', () => {
+    const now = [set('now', 0, 50, 14), set('now', 1, 75, 12), set('now', 2, 95, 8)]
+    expect(loads(build({ logged: now })).at(-1)).toBe(100)
+    const five = { ...slot, sets: 5, repMin: 6, repMax: 10, technique: 'pyramid' as const }
+    const b = build({ slot: five, logged: [...now, set('now', 3, 100, 7)] })
+    expect(loads(b).at(-1)).toBe(100)
+  })
+  it('warms up below its first set when it starts heavy', () => {
+    const b = build({ history: [{ date: '2026-12-20T18:00:00Z', sets: [set('a', 0, 80, 6, 2)] }] })
+    const warm = b.rows.filter((r) => r.target.kind === 'warmup').map((r) => r.target.weight!)
+    const first = b.rows.find((r) => r.target.kind === 'work')!.target.weight!
+    expect(warm.length).toBeGreaterThan(0)
+    expect(Math.max(...warm)).toBeLessThan(first)
+  })
+})
+
+describe('warm-ups with the muscle already warm', () => {
+  const machine: Exercise = { ...bench, equipment: 'machine', increment: 5 }
+  const history = [{ date: '2026-12-20T18:00:00Z', sets: [set('a', 0, 80, 8, 2)] }]
+  const other = (setIndex: number, doneAt: string): LoggedSet => ({
+    ...set('now', setIndex, 60, 10),
+    id: `o${setIndex}`,
+    exerciseId: 'fly',
+    exerciseIndex: 1,
+    doneAt,
+  })
+  const warm = (exercise: Exercise, logged: LoggedSet[], muscle: 'chest' | 'quads' = 'chest') =>
+    buildBlock({
+      index: 0,
+      slot,
+      exercise,
+      history,
+      logged,
+      deload: false,
+      readiness: 'normal',
+      bodyweight: 76,
+      lookup: () => ({ primary: [muscle], secondary: [] }),
+    }).recommendation.warmups.map((t) => t.weight)
+  const before = [other(0, '2026-12-23T19:00:00Z'), other(1, '2026-12-23T19:04:00Z')]
+
+  it('leaves one set to feel the load', () => {
+    expect(warm(machine, [])).toHaveLength(3)
+    expect(warm(machine, before)).toEqual([50])
+  })
+  it('keeps the whole ramp for another muscle and for the bar', () => {
+    expect(warm(machine, before, 'quads')).toHaveLength(3)
+    expect(warm(bench, before).length).toBeGreaterThan(1)
+  })
+  it('does not change once the exercise has started', () => {
+    const started = { ...set('now', 0, 30, 8, null, 'warmup'), doneAt: '2026-12-23T18:50:00Z' }
+    expect(warm(machine, [started, ...before])).toHaveLength(3)
+  })
+})
+
 describe('quickFill', () => {
   const history = [
     {

@@ -3,7 +3,7 @@
  * Pure functions: no React, no clock unless passed in.
  */
 import { detectPRs, isEffectiveSet } from '@/domain/training'
-import type { LoggedSet, PersonalRecord, Slot, Workout } from '@/domain/types'
+import type { Exercise, LoggedSet, PersonalRecord, Slot, Workout } from '@/domain/types'
 import { byText } from '@/lib/compare'
 
 const SPANISH_MONTHS = [
@@ -87,6 +87,51 @@ export function estimateMinutes(slots: readonly Pick<Slot, 'sets' | 'restSec'>[]
   const sec = slots.reduce((t, s) => t + s.sets * (SET_SECONDS + s.restSec), 0)
   return Math.round(sec / 60)
 }
+
+/** Sessions the person's pace is read from. */
+const PACE_SESSIONS = 6
+
+/**
+ * Minutes a session takes on top of what its sets and rests add up to: longer rests, waiting
+ * for a machine, changing plates. The median of the last ones, or null with too few to say.
+ * Measured against the usual rest of each exercise, not the planned one: it stays right when
+ * the rests of the plan change.
+ */
+export function extraMinutes(
+  workouts: readonly Pick<Workout, 'id' | 'startedAt' | 'endedAt'>[],
+  sets: readonly LoggedSet[],
+  lookup: RestLookup,
+): number | null {
+  const byWorkout = setsByWorkout(sets)
+  const extra: number[] = []
+  for (const w of workouts.toSorted((a, b) => byText(b.startedAt, a.startedAt))) {
+    const real = workoutMinutes(w)
+    const work = (byWorkout.get(w.id) ?? []).filter((s) => s.kind !== 'warmup')
+    if (real == null || !work.length || work.some((s) => s.paced)) continue
+    extra.push(
+      real -
+        usualMinutes(
+          work.map((s) => ({ exerciseId: s.exerciseId, sets: 1 })),
+          lookup,
+        ),
+    )
+    if (extra.length === PACE_SESSIONS) break
+  }
+  if (extra.length < 3) return null
+  return Math.max(0, extra.toSorted((a, b) => a - b)[extra.length >> 1]!)
+}
+
+type RestLookup = (id: string) => Pick<Exercise, 'restSec'>
+
+const usualMinutes = (slots: readonly Pick<Slot, 'exerciseId' | 'sets'>[], lookup: RestLookup) =>
+  estimateMinutes(slots.map((s) => ({ sets: s.sets, restSec: lookup(s.exerciseId).restSec })))
+
+/** How long those slots will take this person; by the plan's rests until there is a pace. */
+export const minutesAtPace = (
+  slots: readonly Slot[],
+  extra: number | null,
+  lookup: RestLookup,
+): number => (extra == null ? estimateMinutes(slots) : usualMinutes(slots, lookup) + extra)
 
 /** Whole minutes between start and end, or null when the session has no usable length. */
 export function workoutMinutes(w: Pick<Workout, 'startedAt' | 'endedAt'>): number | null {

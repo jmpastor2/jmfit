@@ -89,8 +89,9 @@ function Announcement({ rest, onClose }: { rest: RestState; onClose: () => void 
         <span className="font-display text-[20px] font-semibold uppercase tracking-[0.14em]">
           {rest.next?.title ?? 'Descanso terminado'}
         </span>
-        <span className="alert-word font-display text-[clamp(72px,27vw,150px)] font-bold uppercase leading-[0.84] tracking-[0.01em] landscape:text-[clamp(64px,24vh,120px)]">
-          Dale
+        {/* Upright, one word under the other as big as they fit; on its side, in a row. */}
+        <span className="alert-word flex flex-col font-display text-[clamp(96px,40vw,210px)] font-bold uppercase leading-[0.84] tracking-[0.01em] landscape:flex-row landscape:gap-[0.22em] landscape:text-[clamp(64px,26vh,140px)]">
+          <span>Dale</span> <span>Kone</span>
         </span>
         {rest.next && (
           <span className="readout text-[clamp(28px,9vw,44px)] font-semibold leading-tight">

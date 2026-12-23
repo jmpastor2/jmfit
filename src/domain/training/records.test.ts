@@ -36,6 +36,27 @@ describe('isRecordEligible', () => {
   })
 })
 
+describe('a record beats another day', () => {
+  const at = (h: number, over: Partial<LoggedSet> = {}) => ({
+    workoutId: 'today',
+    doneAt: `2026-12-28T${h}:00:00.000Z`,
+    ...over,
+  })
+  it('gives no record to the sets of a first session, however much they climb', () => {
+    const first = set(40, 12, at(18))
+    expect(detectPRs(set(80, 9, at(19)), [first])).toEqual([])
+  })
+  it('still counts them against an earlier session', () => {
+    const before = set(60, 8, { workoutId: 'before', doneAt: '2026-12-20T18:00:00.000Z' })
+    const prs = detectPRs(set(80, 9, at(19)), [before, set(40, 12, at(18))])
+    expect(prs.map((p) => p.kind)).toEqual(['e1rm', 'weight'])
+  })
+  it('leaves the ones already celebrated', () => {
+    const old = { workoutId: 'today', doneAt: '2026-12-23T19:00:00.000Z' }
+    expect(detectPRs(set(80, 9, old), [set(40, 12, old)])).not.toEqual([])
+  })
+})
+
 describe('detectPRs', () => {
   const prior = [set(100, 5), set(90, 8), set(80, 10)]
 

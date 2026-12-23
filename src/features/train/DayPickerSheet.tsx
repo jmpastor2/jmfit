@@ -3,8 +3,9 @@ import { Sheet } from '@/components/ui/Sheet'
 import { SectionTitle } from '@/components/ui/primitives'
 import type { Program } from '@/data/rows'
 import type { ProgramDay } from '@/domain/types'
-import { estimateMinutes, formatShortDate } from './history'
+import { formatShortDate } from './history'
 import type { Routine } from './routines'
+import { useSessionMinutes } from './useSessionMinutes'
 
 /** Choose what to train now: one of the person's own routines or a day of the program. */
 export function DayPickerSheet({
@@ -22,6 +23,7 @@ export function DayPickerSheet({
   onPick: (day: ProgramDay) => void
   onPickRoutine: (routine: Routine) => void
 }) {
+  const minutesOf = useSessionMinutes()
   const row = (day: ProgramDay, note: string, pick: () => void) => (
     <li key={day.id}>
       <button
@@ -38,7 +40,7 @@ export function DayPickerSheet({
           </span>
           <span className="block text-[12.5px] text-muted">
             {note}
-            {day.slots.length} ejercicios · ≈&nbsp;{estimateMinutes(day.slots)}&nbsp;min
+            {day.slots.length} ejercicios · ≈&nbsp;{minutesOf(day.slots)}&nbsp;min
           </span>
         </span>
         <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />

@@ -21,9 +21,9 @@ import { useOtherActivities } from './useActivities'
 import { nextProgramDay } from './rotation'
 import { FREE_WORKOUT, programFromRoutines, type Routine } from './routines'
 import { useOwnRoutines } from './useOwnRoutines'
+import { useSessionMinutes } from './useSessionMinutes'
 import { useSessionName } from './useSessionName'
 import {
-  estimateMinutes,
   formatInt,
   formatShortDate,
   groupByMonth,
@@ -159,6 +159,7 @@ function OwnRoutines({ routines }: { routines: readonly Routine[] }) {
   const { toast } = useToast()
   const start = useStartWorkout()
   const { activate } = useProgramActions()
+  const minutesOf = useSessionMinutes()
   const [busy, setBusy] = useState(false)
 
   const keep = async () => {
@@ -192,7 +193,7 @@ function OwnRoutines({ routines }: { routines: readonly Routine[] }) {
                 {i === 0 && <Badge tone="brand">Toca</Badge>}
               </div>
               <div className="text-[12.5px] text-muted">
-                {r.slots.length} ejercicios · ≈&nbsp;{estimateMinutes(r.slots)}&nbsp;min
+                {r.slots.length} ejercicios · ≈&nbsp;{minutesOf(r.slots)}&nbsp;min
               </div>
               <div className="text-[12px] text-muted">
                 Último: {formatShortDate(r.last.startedAt)} · {r.times} veces en dos meses
@@ -226,6 +227,7 @@ function OwnRoutines({ routines }: { routines: readonly Routine[] }) {
 /* ───────────── Program ───────────── */
 
 function ProgramDays({ program, marksNext }: { program: Program; marksNext: boolean }) {
+  const minutesOf = useSessionMinutes()
   const workouts = useWorkouts().data
   const start = useStartWorkout()
   const now = useNow()
@@ -291,7 +293,7 @@ function ProgramDays({ program, marksNext }: { program: Program; marksNext: bool
                   </div>
                   <div className="text-[12.5px] text-muted">
                     {d.focus ? `${d.focus} · ` : ''}
-                    {d.slots.length} ejercicios · ≈&nbsp;{estimateMinutes(d.slots)}&nbsp;min
+                    {d.slots.length} ejercicios · ≈&nbsp;{minutesOf(d.slots)}&nbsp;min
                   </div>
                   <div className="text-[12px] text-muted">
                     {last ? `Último: ${formatShortDate(last.startedAt)}` : 'Sin hacer todavía'}

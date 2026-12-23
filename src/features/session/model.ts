@@ -4,22 +4,28 @@
  */
 import {
   adjustNextSet,
+  buildWarmups,
+  learnShape,
   MINI_REST,
   minisOf,
   miniTargets,
   nextInShape,
   recommend,
+  shapeLike,
   shapeWork,
   techniquesFor,
+  topsOf,
   type HistorySession,
 } from '@/domain/training'
 import type {
   Exercise,
   LoggedSet,
+  Muscle,
   ProgramDay,
   ReadinessLevel,
   Recommendation,
   SetTarget,
+  SetTechnique,
   Slot,
 } from '@/domain/types'
 import type { WorkoutFull } from '@/data/rows'
@@ -97,10 +103,14 @@ export function historyFor(
     else byWorkout.set(s.workoutId, [s])
   }
   return [...byWorkout.entries()]
-    .map(([wid, list]) => ({
-      date: finished.get(wid)!.startedAt,
-      sets: topSets(list.toSorted((a, b) => a.setIndex - b.setIndex)),
-    }))
+    .map(([wid, list]) => {
+      const all = list.toSorted((a, b) => a.setIndex - b.setIndex)
+      return {
+        date: finished.get(wid)!.startedAt,
+        sets: topSets(all),
+        climb: all.filter((s) => !isMini(s)),
+      }
+    })
     .filter((h) => h.sets.length > 0)
     .sort((a, b) => byText(b.date, a.date))
 }
@@ -161,20 +171,14 @@ export function buildBlock(args: {
   deload: boolean
   readiness: ReadinessLevel
   bodyweight: number | null
+  /** To know which muscles come warm from the exercises already done. */
+  lookup?: (id: string) => Pick<Exercise, 'primary' | 'secondary'>
 }): ExerciseBlock {
-  const { index, slot, exercise, logged, deload, readiness, bodyweight } = args
+  const { index, slot, exercise, logged, deload } = args
   // A deload week is for recovering: no techniques in it.
   const technique = deload ? undefined : slot.technique
+  const { recommendation, work: workTargets } = prescribe(args, technique)
   const shaped = technique === 'pyramid' || technique === 'reverse'
-  const recommendation = recommend({
-    slot,
-    exercise,
-    // A pyramid progresses on its heaviest set: the lighter ones around it say nothing new.
-    history: shaped ? args.history.map(heaviestOnly) : args.history,
-    deload,
-    readiness,
-    ...(bodyweight ? { bodyweight } : {}),
-  })
   const mine = logged
     .filter((s) => s.exerciseIndex === index)
     .sort((a, b) => a.setIndex - b.setIndex)
@@ -203,7 +207,7 @@ export function buildBlock(args: {
   )
 
   let previous: LoggedSet | null = null
-  const workTargets = shapeWork(recommendation.work, technique, exercise)
+  const top = Math.max(0, ...workTargets.map((t) => t.weight ?? 0))
   const count = Math.max(workTargets.length, work.length)
   for (let i = 0; i < count; i++) {
     const planned = workTargets[i] ?? workTargets[workTargets.length - 1]
@@ -221,9 +225,11 @@ export function buildBlock(args: {
     // The first pending set follows from how the previous one went.
     if (!done && previous) {
       const before = workTargets[i - 1]
+      // Two sets at the top of a pyramid are straight sets: how the first went decides.
+      const level = before?.weight != null && before.weight === target.weight
       target =
-        shaped && before
-          ? nextInShape(target, before, previous)
+        shaped && before && !level
+          ? nextInShape(target, before, previous, top || undefined)
           : adjustNextSet({
               target,
               done: { weight: previous.weight, reps: previous.reps, rir: previous.rir },
@@ -284,6 +290,98 @@ export function buildBlock(args: {
     plannedMinis,
   }
 }
+
+/**
+ * What the engine asks for, in the shape of the technique. A pyramid progresses on the sets at
+ * its top load: the engine only looks at those, and the lighter ones are built around them, as
+ * the person did them last time or by the book.
+ */
+function prescribe(
+  args: Parameters<typeof buildBlock>[0],
+  technique: SetTechnique | undefined,
+): { recommendation: Recommendation; work: SetTarget[] } {
+  const { slot, exercise, history, deload, readiness, bodyweight } = args
+  const ask = (s: Slot, h: HistorySession[]) =>
+    recommend({
+      slot: s,
+      exercise,
+      history: h,
+      deload,
+      readiness,
+      ...(bodyweight ? { bodyweight } : {}),
+    })
+  if (technique !== 'pyramid' && technique !== 'reverse') {
+    const r = ask(slot, history)
+    return {
+      recommendation: isWarm(args) ? { ...r, warmups: feeder(r.warmups) } : r,
+      work: r.work,
+    }
+  }
+  const shape = learnShape(history, technique)
+  const tops = Math.min(topsOf(shape), slot.sets)
+  const r = ask({ ...slot, sets: tops }, history.map(heaviestOnly))
+  const work = shape
+    ? shapeLike(shape, r.work, slot.sets, exercise)
+    : shapeWork(
+        Array.from({ length: slot.sets }, () => r.work[0]!),
+        technique,
+        exercise,
+      )
+  const first = work[0]?.weight ?? null
+  const top = Math.max(0, ...work.map((t) => t.weight ?? 0))
+  // A pyramid that starts light is its own warm-up; otherwise the ramp goes up to its first set.
+  const ramp = first != null && first <= top * RAMP_ITSELF ? [] : buildWarmups(first, exercise)
+  const last = history[0]?.climb
+  return {
+    recommendation: {
+      ...r,
+      message:
+        r.reason === 'first_time'
+          ? r.message
+          : `${tops > 1 ? `En las ${tops} fuertes` : 'En la fuerte'}: ${r.message[0]!.toLowerCase()}${r.message.slice(1)}`,
+      warmups: isWarm(args) ? feeder(ramp) : ramp,
+      last:
+        r.last && last?.length
+          ? {
+              date: r.last.date,
+              sets: last.map((s) => ({ weight: s.weight, reps: s.reps, rir: s.rir })),
+            }
+          : r.last,
+    },
+    work,
+  }
+}
+
+/** A pyramid whose first set is this light next to its top needs no warm-up before it. */
+const RAMP_ITSELF = 0.7
+/** Work sets of another exercise that leave its muscles warm. */
+const WARM_SETS = 2
+
+/**
+ * Whether the exercise's main muscle comes warm from another one of the session. Only what was
+ * done before its first set counts, so its rows do not change halfway. The big barbell lifts
+ * keep their whole ramp: there the movement is what warms up.
+ */
+function isWarm({ index, exercise, logged, lookup }: Parameters<typeof buildBlock>[0]): boolean {
+  const muscle: Muscle | undefined = exercise.primary[0]
+  if (!lookup || !muscle || exercise.equipment === 'barbell') return false
+  const start = logged.reduce(
+    (m, s) => (s.exerciseIndex === index && (!m || s.doneAt < m) ? s.doneAt : m),
+    '',
+  )
+  let done = 0
+  for (const s of logged) {
+    if (s.exerciseIndex === index || s.kind === 'warmup' || isMini(s)) continue
+    if (start && s.doneAt >= start) continue
+    const other = lookup(s.exerciseId)
+    if (other.primary.includes(muscle) || other.secondary.includes(muscle)) done++
+  }
+  return done >= WARM_SETS
+}
+
+/** With the muscle warm, one set to feel the load: the middle step of the ramp. */
+const feeder = (ramp: SetTarget[]): SetTarget[] =>
+  ramp.length > 1 ? ramp.slice(-2, -1).map((t) => ({ ...t, setIndex: 0 })) : ramp
 
 /** Seconds to rest after a set, by what comes next. */
 export function restAfter(block: ExerciseBlock, set: LoggedSet, ramp = false): number {

@@ -5,6 +5,7 @@
  */
 import type { Exercise, SetTarget, SetTechnique } from '../types'
 import { roundToIncrement } from './e1rm'
+import type { HistorySession } from './progression'
 
 export interface TechniqueInfo {
   id: SetTechnique
@@ -59,6 +60,73 @@ const PYRAMID_STEP = 0.05
 const REVERSE_STEP = 0.1
 const REPS_PER_STEP = 2
 
+/** A pyramid as the person does it: the load and the reps of each set. */
+export type Shape = readonly { weight: number; reps: number }[]
+
+/** The lightest set of a pyramid is at least this far from the heaviest. */
+const CLIMB_FROM = 0.9
+/** Sessions back a pyramid is looked for. */
+const SHAPE_SESSIONS = 5
+
+/**
+ * How the person does this pyramid, from the last session that had one. The jumps people make
+ * with plates (50, 70, 90, 100) have little to do with a textbook 5 %, and are what they want
+ * to find written next time. Null when no recent session climbed (or came down).
+ */
+export function learnShape(
+  history: readonly HistorySession[],
+  technique: 'pyramid' | 'reverse',
+): Shape | null {
+  for (const { climb = [] } of history.slice(0, SHAPE_SESSIONS)) {
+    const sets = climb.flatMap((s) =>
+      s.weight && s.reps ? [{ weight: s.weight, reps: s.reps }] : [],
+    )
+    if (sets.length < 2) continue
+    const up = technique === 'pyramid' ? sets : sets.toReversed()
+    const top = Math.max(...up.map((s) => s.weight))
+    let peak = 0
+    const climbs = up.every((s) => {
+      peak = Math.max(peak, s.weight)
+      return s.weight >= peak * CLIMB_FROM
+    })
+    if (climbs && up[0]!.weight <= top * CLIMB_FROM) return sets
+  }
+  return null
+}
+
+/** The sets at the top load of a shape: the ones the engine makes progress. */
+export const topsOf = (shape: Shape | null): number => {
+  if (!shape) return 1
+  const top = Math.max(...shape.map((s) => s.weight))
+  return shape.filter((s) => s.weight === top).length
+}
+
+/**
+ * The person's own pyramid around the loads the engine asked for (`heavy`, one per set at the
+ * top). With fewer sets the steps are spread, the ends kept; an extra one repeats the last.
+ */
+export function shapeLike(
+  shape: Shape,
+  heavy: readonly SetTarget[],
+  count: number,
+  exercise: ShapedExercise,
+): SetTarget[] {
+  const top = Math.max(...shape.map((s) => s.weight))
+  const next = Math.max(...heavy.map((t) => t.weight ?? 0))
+  const end = shape.length - 1
+  let tops = 0
+  return Array.from({ length: count }, (_, i): SetTarget => {
+    const at = count > end ? Math.min(i, end) : Math.round((i * end) / Math.max(1, count - 1))
+    const step = shape[at]!
+    if (step.weight === top) return heavy[Math.min(tops++, heavy.length - 1)]!
+    const weight =
+      next === top
+        ? step.weight
+        : Math.min(next, roundToIncrement((step.weight / top) * next, exercise.increment, 'down'))
+    return { ...heavy[0]!, weight, repMin: step.reps, repMax: step.reps }
+  })
+}
+
 /**
  * The work sets of a pyramid, built around the heaviest load the engine asked for. Any other
  * technique (or a first time, with no load yet) leaves them as they are.
@@ -88,19 +156,23 @@ export function shapeWork(
   })
 }
 
-/** The next set of a pyramid keeps its step from what was really lifted in the one before. */
+/**
+ * The next set of a pyramid keeps its step from what was really lifted in the one before. A
+ * heavier step on the way up does not raise the top of the day (`top`): that is the engine's.
+ */
 export function nextInShape(
   target: SetTarget,
   planned: SetTarget,
   done: { weight: number | null },
+  top = Infinity,
 ): SetTarget {
   if (target.weight == null || planned.weight == null || done.weight == null) {
     return done.weight != null && target.weight == null
       ? { ...target, weight: done.weight }
       : target
   }
-  const shift = done.weight - planned.weight
-  return { ...target, weight: Math.max(0, Math.round((target.weight + shift) * 1000) / 1000) }
+  const next = Math.min(target.weight + done.weight - planned.weight, Math.max(top, done.weight))
+  return { ...target, weight: Math.max(0, Math.round(next * 1000) / 1000) }
 }
 
 /** Techniques that end with short sets, and the seconds before each of them. */

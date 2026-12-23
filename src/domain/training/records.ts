@@ -36,6 +36,12 @@ function setE1rm(s: ValidSet): number | null {
   return estimate1RM(s.weight, s.reps, s.rir)
 }
 
+/**
+ * From this day a record has to beat another day. Before it, each set of a first session could
+ * beat the one before: those stay as they were celebrated, with the points they gave.
+ */
+export const OTHER_DAY_FROM = '2026-12-24'
+
 export interface DetectOptions {
   /**
    * When there is no prior data to beat, still report records with `previous: null`.
@@ -51,6 +57,9 @@ export interface DetectOptions {
  *  - `reps`: more reps than ever at this weight **or heavier** (`atWeight` = this weight).
  * Strictly greater beats; ties don't. Prior sets of other exercises, warm-ups and the set itself
  * (same id) are ignored.
+ *
+ * A record beats another day: with nothing before this session there is only a baseline, however
+ * much each set of a pyramid beats the one before it (see `OTHER_DAY_FROM`).
  */
 export function detectPRs(
   newSet: LoggedSet,
@@ -62,8 +71,12 @@ export function detectPRs(
     (s): s is ValidSet =>
       s.id !== newSet.id && s.exerciseId === newSet.exerciseId && isRecordEligible(s),
   )
-  const first = base.length === 0
-  if (first && !opts.includeFirst) return []
+  const counts = (list: readonly ValidSet[]) =>
+    opts.includeFirst ||
+    (newSet.doneAt < OTHER_DAY_FROM
+      ? list.length > 0
+      : list.some((s) => s.workoutId !== newSet.workoutId))
+  if (!counts(base)) return []
 
   const out: PersonalRecord[] = []
   const rec = (
@@ -104,7 +117,7 @@ export function detectPRs(
   // Reps at this weight or heavier
   const atOrAbove = base.filter((s) => s.weight >= newSet.weight - EPS)
   const prevR = atOrAbove.length ? Math.max(...atOrAbove.map((s) => s.reps)) : null
-  if (prevR == null ? opts.includeFirst : newSet.reps > prevR) {
+  if (counts(atOrAbove) && newSet.reps > (prevR ?? 0)) {
     out.push(rec('reps', newSet.reps, prevR, newSet.weight))
   }
   return out

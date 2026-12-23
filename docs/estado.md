@@ -1,4 +1,4 @@
-# Estado (2026-12-23)
+# Estado (2026-12-24)
 
 Forja 1.0 sustituye a JM Fit v3 (la app vieja queda en el historial de git; su esquema en `legacy/`).
 
@@ -96,9 +96,9 @@ Forja 1.0 sustituye a JM Fit v3 (la app vieja queda en el historial de git; su e
   (`train/rotation.ts`, sustituye a `dayForDate`), en Hoy, Entrenar y los avisos de la semana. Aviso
   de ritmo en Hoy (sesiones/semana reales, cada cuántos días vuelve cada sesión) con la plantilla que
   encaja, y Programas recomienda por el ritmo real. Plantilla nueva `jm-full-arms-3` (cuerpo completo
-  + brazos, 3 días sin día fijo). La descarga solo se aplica con 8 sesiones en las 3 semanas previas
-  (`mesoWeek(…, workouts)` → `postponed`). `scripts/snapshot.mjs` usa `--read-only` (la CLI nueva lo
-  exige).
+  - brazos, 3 días sin día fijo). La descarga solo se aplica con 8 sesiones en las 3 semanas previas
+    (`mesoWeek(…, workouts)` → `postponed`). `scripts/snapshot.mjs` usa `--read-only` (la CLI nueva lo
+    exige).
 
 - 2026-11-10 (movimiento y Orbe): `orbe_plan` sigue la rotación de la app (migración
   `20261110000000_orbe_plan_rotation.sql`, aplicada): fuera del calendario responde modo `rotation`,
@@ -210,6 +210,23 @@ Forja 1.0 sustituye a JM Fit v3 (la app vieja queda en el historial de git; su e
   - La flecha de atrás vuelve a la pantalla desde la que se entró, sea cual sea (`canStepBack`), no a una fija.
   - Fuera del paquete las partes de Supabase que no se usan, tiempo real y ficheros (`lib/supabaseUnused.ts`, alias en
     `vite.config.ts`): 84 kB menos que leer en cada arranque.
+
+- Lo que enseñó el entreno del 23 dic (2026-12-24):
+  - El aviso de fin de descanso dice «Dale Kone» (pedido por el usuario; solo ahí).
+  - **La pirámide es la suya** (`learnShape`, `shapeLike`): se proponía subiendo un 5 % por serie y sube con discos
+    (50, 70, 90, 100). Ahora repite los pesos y las repeticiones de la última vez y progresa en las series del peso más
+    alto. Sin pirámide previa, la del 5 %. Antes, además, una pirámide no podía subir de peso nunca: se comparaba una
+    serie fuerte con las cuatro del plan.
+  - **Calentamiento**: ninguno si la pirámide empieza ligera (≤ 70 %), y una sola serie si el músculo ya viene caliente
+    de otro ejercicio (la barra conserva la subida entera). Los estaba pasando de largo, a un segundo uno de otro.
+  - **Descanso real** (`session/ownRest.ts`): descansa unos 4 minutos y el plan decía 2. El panel lo ofrece una vez
+    («Sueles descansar 3:45 · Usarlo») y se guarda para las siguientes; si se rechaza, no vuelve a salir.
+  - **Rutinas propias**: los ejercicios votan por movimiento (`movementOf`), no por máquina, y en el orden del reloj. El
+    press inclinado, hecho cada día de pecho en cuatro variantes, se quedaba fuera.
+  - **Duración**: lo que suman series y descansos más lo que tardaron de más las seis últimas sesiones
+    (`extraMinutes`). El error medio con sus sesiones baja de 24 a 11 minutos.
+  - **Récords**: desde el 24 dic hay que ganar a otro día (`OTHER_DAY_FROM`). Subir de peso dentro de la primera sesión
+    de un ejercicio daba récords falsos. Lo anterior se queda: quitarlo bajaba un nivel ya ganado.
 
 ## Pendiente
 

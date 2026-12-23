@@ -119,40 +119,73 @@ function repRange(reps: number, usual: readonly [number, number]): readonly [num
   return RANGES.reduce((best, r) => (off(r) < off(best) ? r : best))
 }
 
+/**
+ * The movement behind an exercise: an incline press is one thing on the Smith machine, with
+ * dumbbells or with plates. Which one is free changes every week; that it is done does not.
+ */
+const movementOf = (e: Exercise) =>
+  `${e.pattern}|${e.primary[0]}|${e.compound && /incline/.test(e.id) ? 'incline' : ''}`
+
 /** The exercises usually done in those sessions (newest first), in the order they are done. */
 function usualSlots(sessions: readonly Session[], lookup: Lookup) {
   const recent = sessions.slice(0, RECENT)
   const main = recent[0]!.focus.main
-  /** The technique chosen the last time the exercise was done. */
-  const techniqueOf = (id: string) =>
+  /** The slot of the last time the exercise was done: its technique and its rest were chosen. */
+  const slotOf = (id: string) =>
     recent
       .find((s) => s.ids.includes(id))
-      ?.workout.plan.find((p) => p.exerciseId === id && !p.dynamic)?.technique
-  const found = new Map<
-    string,
-    { score: number; places: number[]; sets: number[]; reps: number[] }
-  >()
-  recent.forEach(({ work, ids }, age) =>
+      ?.workout.plan.find((p) => p.exerciseId === id && !p.dynamic)
+  interface Found {
+    score: number
+    places: number[]
+    sets: number[]
+    reps: number[]
+    /** Sessions since it was last done. */
+    age: number
+  }
+  const found = new Map<string, Found>()
+  /** What is done, whichever the machine: the first incline press of the day, the second row… */
+  const seats = new Map<string, { score: number; places: number[]; movement: string }>()
+  recent.forEach(({ work, ids }, age) => {
+    const weight = 1 - age * 0.2
+    const times = new Map<string, number>()
     ids.forEach((id, place) => {
-      const e = found.get(id) ?? { score: 0, places: [], sets: [], reps: [] }
+      const e = found.get(id) ?? { score: 0, places: [], sets: [], reps: [], age }
       const mine = work.filter((s) => s.exerciseId === id)
-      e.score += 1 - age * 0.2
+      e.score += weight
       e.places.push(place / ids.length)
       e.sets.push(mine.length)
       e.reps.push(...topSets(mine).flatMap((s) => s.reps ?? []))
       found.set(id, e)
-    }),
-  )
+      const movement = movementOf(lookup(id))
+      const nth = times.get(movement) ?? 0
+      times.set(movement, nth + 1)
+      const key = `${movement}#${nth}`
+      const seat = seats.get(key) ?? { score: 0, places: [], movement }
+      seat.score += weight
+      seat.places.push(place / ids.length)
+      seats.set(key, seat)
+    })
+  })
   const zoneOf = (id: string) => ZONE_OF[lookup(id).primary[0]!]
   /** The big lifts of the day's muscle: kept when in doubt, and done first, while fresh. */
   const isBig = (id: string) => zoneOf(id) === main && lookup(id).compound
-  const ranked = [...found]
-    .map(([id, e]) => ({
-      id,
-      ...e,
-      score: e.score + (zoneOf(id) === main ? 0.3 : 0) + (isBig(id) ? 0.3 : 0),
-    }))
-    .toSorted((a, b) => b.score - a.score || byText(a.id, b.id))
+  // Each seat goes to its most usual exercise; the last one done, when it is a draw.
+  const usual = [...found].toSorted(
+    ([, x], [, y]) => y.score - x.score || x.age - y.age || median(x.places) - median(y.places),
+  )
+  const taken = new Set<string>()
+  const ranked = [...seats.values()]
+    .toSorted((x, y) => y.score - x.score)
+    .flatMap((seat) => {
+      const hit = usual.find(([id]) => !taken.has(id) && movementOf(lookup(id)) === seat.movement)
+      if (!hit) return []
+      const [id, { sets, reps }] = hit
+      taken.add(id)
+      const score = seat.score + (zoneOf(id) === main ? 0.3 : 0) + (isBig(id) ? 0.3 : 0)
+      return [{ id, sets, reps, places: seat.places, score }]
+    })
+    .toSorted((x, y) => y.score - x.score || byText(x.id, y.id))
   const size = Math.max(3, median(recent.map((s) => s.ids.length)))
   const picked = ranked.slice(0, size)
   // The triceps that closes chest day after chest day has its place, even when its exercise
@@ -175,13 +208,14 @@ function usualSlots(sessions: readonly Session[], lookup: Lookup) {
     .map(({ id, sets, reps }) => {
       const slot = slotFor(lookup(id))
       const [repMin, repMax] = repRange(median(reps), [slot.repMin, slot.repMax])
-      const technique = techniqueOf(id)
+      const before = slotOf(id)
       return {
         ...slot,
         sets: Math.min(5, Math.max(2, median(sets))),
         repMin,
         repMax,
-        ...(technique ? { technique } : {}),
+        ...(before ? { restSec: before.restSec } : {}),
+        ...(before?.technique ? { technique: before.technique } : {}),
       }
     })
 }
@@ -205,7 +239,8 @@ export function ownRoutines(
   for (const workout of recent) {
     const work = (byWorkout.get(workout.id) ?? [])
       .filter((s) => s.kind !== 'warmup' && s.kind !== 'drop' && !s.paced)
-      .toSorted((a, b) => a.exerciseIndex - b.exerciseIndex || a.setIndex - b.setIndex)
+      // As it was done, not as it was planned: with the machine taken, another goes first.
+      .toSorted((a, b) => byText(a.doneAt, b.doneAt) || a.setIndex - b.setIndex)
     const focus = sessionFocus(work, lookup)
     if (!focus) continue
     const session = { workout, work, ids: [...new Set(work.map((s) => s.exerciseId))], focus }

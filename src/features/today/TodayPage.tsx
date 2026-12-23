@@ -29,6 +29,7 @@ import { mesoWeek, useStartWorkout } from '@/features/session/useStartWorkout'
 import { DayPickerSheet } from '@/features/train/DayPickerSheet'
 import { activityLoads, activityName } from '@/features/train/activities'
 import { expressOptions, fitToMinutes } from '@/features/train/express'
+import { useSessionMinutes } from '@/features/train/useSessionMinutes'
 import { useOtherActivities } from '@/features/train/useActivities'
 import {
   STALE_DAYS,
@@ -185,6 +186,7 @@ function TodayWorkout({ program, now }: { program: Program | null; now: Date }) 
   const workoutsQ = useWorkouts()
   const sets = useSets().data
   const start = useStartWorkout()
+  const minutesOf = useSessionMinutes()
   const lookup = useExerciseLookup()
   const { routines, own } = useOwnRoutines()
   const [picking, setPicking] = useState(false)
@@ -356,7 +358,7 @@ function TodayWorkout({ program, now }: { program: Program | null; now: Date }) 
         </p>
       )}
       <p className="mt-3 text-[12.5px] text-muted">
-        ≈&nbsp;{estimateMinutes(slots)}&nbsp;min · {totalSets} series
+        ≈&nbsp;{minutes ? estimateMinutes(slots) : minutesOf(slots)}&nbsp;min · {totalSets} series
         {loads.size > 0 ? ' · kg de la última vez' : ''}
         {minutes ? ` · versión corta de ${day.slots.length} ejercicios` : ''}
         {deload ? ' · semana de descarga: menos series y más margen' : ''}

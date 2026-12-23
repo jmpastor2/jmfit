@@ -37,6 +37,8 @@ export interface HistorySession {
   date: string
   /** Sets of this exercise in that session. Warm-ups and drop sets are ignored. */
   sets: LoggedSet[]
+  /** Every work set, the lighter ones of a pyramid included: how the person climbs. */
+  climb?: LoggedSet[]
 }
 
 export interface RecommendInput {
@@ -134,9 +136,9 @@ function loadText(w: number, isBodyweight: boolean): string {
   return w === 0 ? 'peso corporal' : `${formatKg(w)} de lastre`
 }
 
-/** [10,10,10,10] → "4×10"; [9,9,8,8] → "9-9-8-8". */
+/** [10,10,10,10] → "4×10"; [9,9,8,8] → "9-9-8-8"; a single set, just its reps. */
 export function formatRepScheme(reps: number[]): string {
-  if (reps.length === 0) return ''
+  if (reps.length < 2) return reps.join('')
   const first = reps[0]
   if (reps.every((r) => r === first)) return `${reps.length}×${first}`
   return reps.join('-')
@@ -353,7 +355,7 @@ export function recommend(input: RecommendInput): Recommendation {
     last.sets.every((s) => s.reps >= slot.repMax && (s.rir == null || s.rir >= slot.rir))
 
   if (completed) {
-    const scheme = `${formatRepScheme(lastReps)}${rirText(last.sets)}`
+    const scheme = `${formatRepScheme(lastReps)}${lastReps.length === 1 ? ' reps' : ''}${rirText(last.sets)}`
     const veryEasy = last.sets.every((s) => s.rir != null && s.rir >= slot.rir + 3)
     const step = isLowerBodyBarbell(exercise) && veryEasy ? 2 * inc : inc
     // Not re-rounded: the current load may not be a multiple of the increment (22,5 kg + 2 kg).
