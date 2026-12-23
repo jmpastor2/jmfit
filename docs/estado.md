@@ -219,8 +219,8 @@ Forja 1.0 sustituye a JM Fit v3 (la app vieja queda en el historial de git; su e
     serie fuerte con las cuatro del plan.
   - **Calentamiento**: ninguno si la pirámide empieza ligera (≤ 70 %), y una sola serie si el músculo ya viene caliente
     de otro ejercicio (la barra conserva la subida entera). Los estaba pasando de largo, a un segundo uno de otro.
-  - **Descanso real** (`session/ownRest.ts`): descansa unos 4 minutos y el plan decía 2. El panel lo ofrece una vez
-    («Sueles descansar 3:45 · Usarlo») y se guarda para las siguientes; si se rechaza, no vuelve a salir.
+  - **Descansos**: los del plan. Entre series pasan unos 4 minutos porque ayuda a su compañero, no porque los necesite
+    (lo dijo el 24 dic): no proponer alargarlos por lo medido.
   - **Rutinas propias**: los ejercicios votan por movimiento (`movementOf`), no por máquina, y en el orden del reloj. El
     press inclinado, hecho cada día de pecho en cuatro variantes, se quedaba fuera.
   - **Duración**: lo que suman series y descansos más lo que tardaron de más las seis últimas sesiones

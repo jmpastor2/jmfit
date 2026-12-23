@@ -1,16 +1,9 @@
 import { clsx } from 'clsx'
-import { ChevronDown, Maximize2, X } from 'lucide-react'
+import { ChevronDown, Maximize2 } from 'lucide-react'
 import { useState } from 'react'
 import { Ring } from '@/components/fx/Ring'
 import { fmtClock, restTimer, useRest, type RestState } from './restTimer'
 import { RestPushToggle } from './RestPushToggle'
-
-/** «You usually rest this long»: one tap and the session rests like that. */
-export interface RestOffer {
-  sec: number
-  onUse: () => void
-  onDismiss: () => void
-}
 
 /**
  * Rest between sets: a big countdown docked at the bottom, a gold bar that empties, ±15 s and
@@ -18,7 +11,7 @@ export interface RestOffer {
  * up, so a rest that got longer is seen. The countdown lives here so only this panel re-renders
  * every second, not the session around it. The alarm is apart (see RestAlert).
  */
-export function RestPanel({ offer }: { offer?: RestOffer | null }) {
+export function RestPanel() {
   const { rest, left, over } = useRest()
   const [full, setFull] = useState(false)
   if (!rest) return null
@@ -81,32 +74,7 @@ export function RestPanel({ offer }: { offer?: RestOffer | null }) {
           )}
         </div>
       </div>
-      {/* On its side both lines share a row: the height is for the set. */}
-      <div className="mx-auto max-w-2xl landscape:flex landscape:items-center landscape:gap-4">
-        {offer && !done && (
-          <div className="flex items-center gap-1 pl-4 pr-1 text-[13px] landscape:flex-1">
-            <span className="min-w-0 flex-1 text-ink-2">
-              Sueles descansar <span className="text-ink">{fmtClock(offer.sec)}</span>
-            </span>
-            <button
-              type="button"
-              onClick={offer.onUse}
-              className="min-h-11 px-3 font-semibold text-gold"
-            >
-              Usarlo
-            </button>
-            <button
-              type="button"
-              onClick={offer.onDismiss}
-              aria-label="No volver a proponerlo"
-              className="grid size-11 place-items-center text-muted"
-            >
-              <X className="size-4" />
-            </button>
-          </div>
-        )}
-        <RestPushToggle compact />
-      </div>
+      <RestPushToggle compact />
     </div>
   )
 }

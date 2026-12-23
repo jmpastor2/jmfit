@@ -61,22 +61,3 @@ export function savedDraft(workoutId: string, at: string): SetDraft | null {
 export function saveDraft(workoutId: string, draft: SetDraft | null) {
   write(workoutId, { draft })
 }
-
-const NO_OWN_REST = 'forja.rest.keep'
-
-/** The person said no to resting as long as they really do: it is not offered again. */
-export function ownRestDeclined(): boolean {
-  try {
-    return localStorage.getItem(NO_OWN_REST) === '1'
-  } catch {
-    return false
-  }
-}
-
-export function declineOwnRest() {
-  try {
-    localStorage.setItem(NO_OWN_REST, '1')
-  } catch {
-    /* private mode: it will be offered again */
-  }
-}
