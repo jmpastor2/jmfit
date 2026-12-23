@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { motionFor, type NavStep } from './navigation'
+import { canStepBack, motionFor, type NavStep } from './navigation'
 
 const TABS = ['/', '/log', '/more']
 const go = (from: string, to: string, over: Partial<NavStep> = {}) =>
@@ -30,5 +30,22 @@ describe('motionFor', () => {
   it('raises a full-screen tool over the app and lowers it', () => {
     expect(go('/', '/session')).toBe('rise')
     expect(go('/session', '/session/1/summary')).toBe('sink')
+  })
+})
+
+describe('canStepBack', () => {
+  it('returns to the screen it was opened from, whichever it is', () => {
+    expect(canStepBack('/more', '/programs')).toBe(true)
+    expect(canStepBack('/programs', '/programs/abc')).toBe(true)
+  })
+
+  it('does not return to a detail that was closed, nor to nothing', () => {
+    expect(canStepBack('/programs/abc', '/programs')).toBe(false)
+    expect(canStepBack(undefined, '/programs')).toBe(false)
+    expect(canStepBack('/programs', '/programs')).toBe(false)
+  })
+
+  it('does not open again a full-screen tool that has ended', () => {
+    expect(canStepBack('/session', '/session/1/summary', ['/session'])).toBe(false)
   })
 })

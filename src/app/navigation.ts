@@ -52,6 +52,8 @@ export function motionFor(
 
 /** The path at each entry of this session's history, by the index React Router keeps there. */
 const trail: string[] = []
+/** Full-screen tools: the back arrow of another screen never opens one again. */
+let covers: readonly string[] = []
 const historyIndex = () => Number((window.history.state as { idx?: number } | null)?.idx ?? 0)
 
 let arriving = 0
@@ -74,6 +76,10 @@ function arrive(root: HTMLElement) {
 export function withMotion(router: Router, tabs: readonly string[], overlays?: readonly string[]) {
   if (typeof document === 'undefined') return router
   const root = document.documentElement
+  // The app puts each screen where it was (useScrollMemory). Left to the browser, going back moved
+  // the screen being left to the scroll of the other one just before its picture was taken.
+  window.history.scrollRestoration = 'manual'
+  covers = overlays ?? []
   const navigate = router.navigate.bind(router) as (to: unknown, opts?: object) => Promise<void>
   router.navigate = ((to: unknown, opts?: { replace?: boolean }) =>
     // After `opts`: a link passes every option it knows, undefined ones included.
@@ -108,15 +114,28 @@ export function withMotion(router: Router, tabs: readonly string[], overlays?: r
 }
 
 /**
- * The back arrow. When the screen it points to is the one just left, it goes back in the
- * history, to where that screen was scrolled; otherwise (a shared link, a notification) it
- * opens it.
+ * Whether the back arrow of `current` can simply go back to `previous`, the screen before it: not
+ * to one that hangs from it (a detail that was closed by opening its list) nor to a full-screen
+ * tool that has ended.
+ */
+export function canStepBack(
+  previous: string | undefined,
+  current: string,
+  overlays: readonly string[] = [],
+): boolean {
+  if (previous === undefined || previous === current) return false
+  return !previous.startsWith(`${current}/`) && !overlays.includes(previous)
+}
+
+/**
+ * The back arrow: to the screen this one was opened from, where it was scrolled. `target` is for
+ * when there is none to go back to (a shared link, a notification).
  */
 export function backTo(target: string | true): string | -1 {
   const index = historyIndex()
   const previous = index > 0 ? trail[index - 1] : undefined
-  if (target === true) return previous === undefined ? '/' : -1
-  return previous === target ? -1 : target
+  if (canStepBack(previous, trail[index] ?? '', covers)) return -1
+  return target === true ? '/' : target
 }
 
 /**

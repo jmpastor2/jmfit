@@ -204,6 +204,13 @@ Forja 1.0 sustituye a JM Fit v3 (la app vieja queda en el historial de git; su e
     cambia al quitar la app de la pantalla de inicio y volver a añadirla.
   - Sin comprobar en un iPhone real: sonar en modo silencio (`navigator.audioSession`) y pantalla encendida.
 
+- Pulido de navegación y arranque (2026-12-23):
+  - Volver atrás ya no da un tirón: el navegador movía el desplazamiento de la pantalla que se iba antes de que saliera.
+    Ahora lo lleva la app (`history.scrollRestoration = 'manual'`, `app/navigation.ts`).
+  - La flecha de atrás vuelve a la pantalla desde la que se entró, sea cual sea (`canStepBack`), no a una fija.
+  - Fuera del paquete las partes de Supabase que no se usan, tiempo real y ficheros (`lib/supabaseUnused.ts`, alias en
+    `vite.config.ts`): 84 kB menos que leer en cada arranque.
+
 ## Pendiente
 
 1. Publicar: GitHub → Settings → Pages → Source: **GitHub Actions** (una vez), y push a `main`.

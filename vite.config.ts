@@ -75,7 +75,16 @@ export default defineConfig(({ mode }) => {
       }),
     ],
     resolve: {
-      alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+      alias: {
+        '@': fileURLToPath(new URL('./src', import.meta.url)),
+        // Parts of supabase-js the app never uses, left out of the download.
+        '@supabase/realtime-js': fileURLToPath(
+          new URL('./src/lib/supabaseUnused.ts', import.meta.url),
+        ),
+        '@supabase/storage-js': fileURLToPath(
+          new URL('./src/lib/supabaseUnused.ts', import.meta.url),
+        ),
+      },
     },
     build: {
       target: 'es2022',
