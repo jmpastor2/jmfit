@@ -250,6 +250,8 @@ describe('a pyramid of the person', () => {
   it('comes back as it was done, with one more rep at the top and no warm-up before it', () => {
     const b = build()
     expect(loads(b)).toEqual([50, 70, 90, 100])
+    // Not by itself, but there to choose.
+    expect(b.warmup).toMatchObject({ on: false })
     expect(b.rows.map((r) => r.target.repMin)).toEqual([14, 12, 8, 7])
     expect(b.recommendation.message).toBe(
       'En la fuerte: mantén 100 kg y busca 7 reps (la última vez 6 a RIR 1).',
@@ -280,41 +282,67 @@ describe('a pyramid of the person', () => {
   })
 })
 
-describe('warm-ups with the muscle already warm', () => {
+describe('the warm-up of the first exercise of each muscle', () => {
   const machine: Exercise = { ...bench, equipment: 'machine', increment: 5 }
   const history = [{ date: '2026-12-20T18:00:00Z', sets: [set('a', 0, 80, 8, 2)] }]
-  const other = (setIndex: number, doneAt: string): LoggedSet => ({
-    ...set('now', setIndex, 60, 10),
-    id: `o${setIndex}`,
-    exerciseId: 'fly',
+  const other: LoggedSet = {
+    ...set('now', 0, 60, 10),
+    id: 'other',
+    exerciseId: 'other',
     exerciseIndex: 1,
-    doneAt,
-  })
-  const warm = (exercise: Exercise, logged: LoggedSet[], muscle: 'chest' | 'quads' = 'chest') =>
+    doneAt: '2026-12-23T19:00:00Z',
+  }
+  const build = (
+    logged: LoggedSet[],
+    muscle: Exercise['primary'][number] = 'chest',
+    over: Partial<Slot> = {},
+    exercise = machine,
+  ) =>
     buildBlock({
       index: 0,
-      slot,
+      slot: { ...slot, ...over },
       exercise,
       history,
       logged,
       deload: false,
       readiness: 'normal',
       bodyweight: 76,
-      lookup: () => ({ primary: [muscle], secondary: [] }),
-    }).recommendation.warmups.map((t) => t.weight)
-  const before = [other(0, '2026-12-23T19:00:00Z'), other(1, '2026-12-23T19:04:00Z')]
+      lookup: () => ({ primary: [muscle] }),
+    })
+  const warm = (b: ReturnType<typeof buildBlock>) =>
+    b.rows.filter((r) => r.target.kind === 'warmup').map((r) => r.target.weight)
 
-  it('leaves one set to feel the load', () => {
-    expect(warm(machine, [])).toHaveLength(3)
-    expect(warm(machine, before)).toEqual([50])
+  it('comes on by itself in the first exercise of the session', () => {
+    const b = build([])
+    expect(b.warmup?.on).toBe(true)
+    expect(warm(b)).toEqual([30, 50, 65])
   })
-  it('keeps the whole ramp for another muscle and for the bar', () => {
-    expect(warm(machine, before, 'quads')).toHaveLength(3)
-    expect(warm(bench, before).length).toBeGreaterThan(1)
+  it('is there to choose, off, in the first one of another muscle', () => {
+    const b = build([other], 'back')
+    expect(b.warmup).toMatchObject({ on: false })
+    expect(warm(b)).toEqual([])
+    expect(warm(build([other], 'back', { warmup: true }))).toEqual([30, 50, 65])
   })
-  it('does not change once the exercise has started', () => {
-    const started = { ...set('now', 0, 30, 8, null, 'warmup'), doneAt: '2026-12-23T18:50:00Z' }
-    expect(warm(machine, [started, ...before])).toHaveLength(3)
+  it('is not there with the muscle already worked, not even for the bar', () => {
+    expect(build([other]).warmup).toBeNull()
+    expect(warm(build([other], 'chest', { warmup: true }, bench))).toEqual([])
+    const press: Exercise = { ...machine, primary: ['front_delts'] }
+    expect(build([other], 'side_delts', {}, press).warmup).toBeNull()
+  })
+  it('can be taken off, keeping what was done of it', () => {
+    expect(warm(build([], 'chest', { warmup: false }))).toEqual([])
+    const first = { ...set('now', 0, 30, 8, null, 'warmup'), doneAt: '2026-12-23T18:50:00Z' }
+    const b = build([first], 'chest', { warmup: false })
+    expect(b.rows.filter((r) => r.target.kind === 'warmup' && r.done)).toHaveLength(1)
+    expect(b.rows.find((r) => !r.done)?.target.kind).toBe('work')
+  })
+  it('does not change with the exercise started, and goes once the work has', () => {
+    const first = { ...set('now', 0, 30, 8, null, 'warmup'), doneAt: '2026-12-23T18:50:00Z' }
+    expect(warm(build([first, other]))).toHaveLength(3)
+    const work = { ...set('now', 1, 80, 8), doneAt: '2026-12-23T18:55:00Z' }
+    const b = build([first, work])
+    expect(b.warmup).toBeNull()
+    expect(warm(b)).toHaveLength(1)
   })
 })
 

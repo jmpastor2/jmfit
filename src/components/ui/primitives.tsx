@@ -76,7 +76,7 @@ export function Stat({
 
 /* ---------- Switch ---------- */
 /** The track and thumb of a switch, 50 x 30. */
-function SwitchTrack({ checked }: { checked: boolean }) {
+export function SwitchTrack({ checked }: { checked: boolean }) {
   return (
     <span
       className={clsx(

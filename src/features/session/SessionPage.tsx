@@ -294,6 +294,12 @@ function Session({ workout }: { workout: WorkoutFull }) {
     queued(saveWorkout({ ...workout, plan }))
   }
 
+  const setWarmup = (index: number, warmup: boolean) => {
+    const plan = workout.plan.map((s, i) => (i === index ? { ...s, warmup } : s))
+    saveDraft(workout.id, null)
+    queued(saveWorkout({ ...workout, plan }))
+  }
+
   const addExercise = async (e: Exercise) => {
     const plan = [...workout.plan, slotFor(e)]
     setFocus(plan.length - 1)
@@ -463,6 +469,7 @@ function Session({ workout }: { workout: WorkoutFull }) {
                 onAddSet={() => addSet(b.index)}
                 onRemove={() => removeExercise(b.index)}
                 onTechnique={(t) => setTechnique(b.index, t)}
+                onWarmup={(on) => setWarmup(b.index, on)}
                 onEndMinis={() => endMinis(b)}
                 onEditSet={async (set) => queued(saveSets([set]))}
                 quick={quickFill(b, workout.id, logged, renderNow)}

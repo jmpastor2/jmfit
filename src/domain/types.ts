@@ -143,6 +143,8 @@ export interface Slot {
   technique?: SetTechnique
   /** Short sets really done after the last one, when it ended before the usual number. */
   minis?: number
+  /** Warm-up sets before it, as chosen in the session. Absent: only the first exercise has them. */
+  warmup?: boolean
   /** Part of a dynamic block. */
   dynamic?: DynamicSpec
 }

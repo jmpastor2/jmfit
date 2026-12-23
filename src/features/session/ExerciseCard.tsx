@@ -2,6 +2,7 @@ import { clsx } from 'clsx'
 import { Check, ChevronDown, MoreHorizontal, Pencil, PlayCircle } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/Button'
+import { SwitchTrack } from '@/components/ui/primitives'
 import { Sheet } from '@/components/ui/Sheet'
 import { MUSCLE_LABEL } from '@/content/exercises'
 import { estimate1RM, formatNumber, techniqueInfo, techniquesFor } from '@/domain/training'
@@ -25,6 +26,7 @@ export function ExerciseCard({
   onAddSet,
   onRemove,
   onTechnique,
+  onWarmup,
   onEndMinis,
   onEditSet,
   onDeleteSet,
@@ -45,6 +47,7 @@ export function ExerciseCard({
   onAddSet: () => void
   onRemove: () => void
   onTechnique: (t: SetTechnique | undefined) => void
+  onWarmup: (on: boolean) => void
   onEndMinis: () => void
   onEditSet: (set: LoggedSet) => Promise<void>
   onDeleteSet: (set: LoggedSet) => Promise<void>
@@ -175,6 +178,24 @@ export function ExerciseCard({
             )}
           </div>
 
+          {block.warmup && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={block.warmup.on}
+              onClick={() => onWarmup(!block.warmup!.on)}
+              className="mt-3 flex min-h-12 w-full items-center justify-between gap-3 text-left"
+            >
+              <span className="min-w-0">
+                <span className="spec block">Calentamiento</span>
+                <span className="block text-[12.5px] text-muted">
+                  Antes de empezar: {listed(block.warmup.sets.map((t) => kg(t.weight)))}&nbsp;kg
+                </span>
+              </span>
+              <SwitchTrack checked={block.warmup.on} />
+            </button>
+          )}
+
           <ul className="mt-4 flex flex-col">
             {rows.map((row, i) =>
               i === activeRow ? (
@@ -290,6 +311,10 @@ export function ExerciseCard({
     </li>
   )
 }
+
+/** «20», «20 y 30», «20, 30 y 40». */
+const listed = (xs: readonly string[]) =>
+  xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}`
 
 function rowLabel(rows: RowState[], i: number): string {
   const row = rows[i]!

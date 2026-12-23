@@ -136,7 +136,7 @@ function WorkoutDetail({ workout }: { workout: WorkoutFull }) {
     const plan: Slot[] = workout.plan.length
       ? workout.plan
           .filter((s) => !s.dynamic)
-          .map(({ minis: _done, ...s }) => ({ ...s, id: newId() }))
+          .map(({ minis: _done, warmup: _warm, ...s }) => ({ ...s, id: newId() }))
       : groups.map((g) =>
           slotFor(g.exercise, {
             sets: Math.max(1, g.sets.filter((s) => s.kind !== 'warmup').length),

@@ -217,8 +217,9 @@ Forja 1.0 sustituye a JM Fit v3 (la app vieja queda en el historial de git; su e
     (50, 70, 90, 100). Ahora repite los pesos y las repeticiones de la última vez y progresa en las series del peso más
     alto. Sin pirámide previa, la del 5 %. Antes, además, una pirámide no podía subir de peso nunca: se comparaba una
     serie fuerte con las cuatro del plan.
-  - **Calentamiento**: ninguno si la pirámide empieza ligera (≤ 70 %), y una sola serie si el músculo ya viene caliente
-    de otro ejercicio (la barra conserva la subida entera). Los estaba pasando de largo, a un segundo uno de otro.
+  - **Calentamiento** (`warmupOf`, `Slot.warmup`): interruptor en el primer ejercicio de cada músculo (los deltoides
+    cuentan como uno). Sale puesto solo en el primero de la sesión, y apagado si la pirámide empieza ligera (≤ 70 %);
+    a mitad de sesión sale apagado, y en los siguientes de un músculo no hay. Pedido por el usuario.
   - **Descansos**: los del plan. Entre series pasan unos 4 minutos porque ayuda a su compañero, no porque los necesite
     (lo dijo el 24 dic): no proponer alargarlos por lo medido.
   - **Rutinas propias**: los ejercicios votan por movimiento (`movementOf`), no por máquina, y en el orden del reloj. El
