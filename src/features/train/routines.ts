@@ -7,7 +7,7 @@
 import type { Program, WorkoutFull } from '@/data/rows'
 import { isDynamicWorkout } from '@/domain/training'
 import type { Exercise, LoggedSet, Muscle, ProgramDay } from '@/domain/types'
-import { slotFor, topSets } from '@/features/session/model'
+import { slotFor, tidySupersets, topSets } from '@/features/session/model'
 import { byText } from '@/lib/compare'
 import { jaccard } from './dayMatch'
 import { setsByWorkout } from './history'
@@ -201,7 +201,7 @@ function usualSlots(sessions: readonly Session[], lookup: Lookup) {
     if (spare !== -1) picked.splice(spare, 1)
     picked.push(e)
   }
-  return picked
+  const slots = picked
     .toSorted(
       (a, b) => Number(isBig(b.id)) - Number(isBig(a.id)) || median(a.places) - median(b.places),
     )
@@ -209,6 +209,8 @@ function usualSlots(sessions: readonly Session[], lookup: Lookup) {
       const slot = slotFor(lookup(id))
       const [repMin, repMax] = repRange(median(reps), [slot.repMin, slot.repMax])
       const before = slotOf(id)
+      // Letters are per session: the same one on two days is not the same superset.
+      const { workout } = recent.find((s) => s.ids.includes(id))!
       return {
         ...slot,
         sets: Math.min(5, Math.max(2, median(sets))),
@@ -216,8 +218,14 @@ function usualSlots(sessions: readonly Session[], lookup: Lookup) {
         repMax,
         ...(before ? { restSec: before.restSec } : {}),
         ...(before?.technique ? { technique: before.technique } : {}),
+        ...(before?.superset ? { superset: `${workout.id}${before.superset}` } : {}),
       }
     })
+  const pairs = tidySupersets(slots)
+  const letters = [...new Set(pairs.flatMap((s) => s.superset ?? []))]
+  return pairs.map((s) =>
+    s.superset ? { ...s, superset: 'ABCDEFGH'[letters.indexOf(s.superset)] ?? 'A' } : s,
+  )
 }
 
 /**

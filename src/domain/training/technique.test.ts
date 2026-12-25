@@ -5,8 +5,10 @@ import {
   miniTargets,
   minisOf,
   nextInShape,
+  ownTechnique,
   shapeLike,
   shapeWork,
+  stepOf,
   techniquesFor,
   topsOf,
 } from './technique'
@@ -159,5 +161,39 @@ describe('techniquesFor', () => {
       techniquesFor({ increment: 2.5, equipment: 'bodyweight', bodyweight: true }).map((t) => t.id),
     ).toEqual(['rest_pause', 'myo'])
     expect(techniquesFor({ increment: 5, equipment: 'bodyweight', timed: true })).toEqual([])
+  })
+})
+
+describe('ownTechnique', () => {
+  const machine = { increment: 5, equipment: 'machine' as const }
+  const flat = climbed([60, 9], [60, 10], [60, 8])
+  const up = climbed([60, 10], [70, 8], [75, 6], [80, 6])
+  it('does the exercise the way it was done the last time', () => {
+    expect(ownTechnique([up, flat], machine)).toBe('pyramid')
+    expect(ownTechnique([flat, up], machine)).toBeUndefined()
+    expect(ownTechnique([], machine)).toBeUndefined()
+  })
+  it('needs three sets, and an exercise with a load to climb', () => {
+    expect(ownTechnique([climbed([60, 10], [80, 6])], machine)).toBeUndefined()
+    expect(ownTechnique([up], { ...machine, bodyweight: true })).toBeUndefined()
+  })
+})
+
+describe('stepOf', () => {
+  const lifted = (...loads: number[]) => [climbed(...loads.map((w): [number, number] => [w, 8]))]
+  const cable = { increment: 2.5, equipment: 'cable' as const }
+  it('finds the plates of a cable that only moves in fives', () => {
+    expect(stepOf(cable, lifted(50, 55, 60, 65))).toBe(5)
+    expect(stepOf(cable, lifted(50, 55, 60))).toBe(2.5)
+    expect(stepOf(cable, lifted(50, 55, 60, 62.5))).toBe(2.5)
+  })
+  it('finds the half steps of a machine', () => {
+    const machine = { increment: 5, equipment: 'machine' as const }
+    expect(stepOf(machine, lifted(27.5, 30, 35))).toBe(2.5)
+    expect(stepOf(machine, lifted(30, 35))).toBe(5)
+    expect(stepOf(machine, lifted(31, 35))).toBe(5)
+  })
+  it('leaves the bar as it is: small discs are always there', () => {
+    expect(stepOf(bench, lifted(60, 65, 70, 80, 90))).toBe(2.5)
   })
 })

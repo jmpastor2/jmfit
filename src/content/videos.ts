@@ -1191,9 +1191,9 @@ export const EXERCISE_VIDEOS: Record<string, ExerciseVideo[]> = {
       lang: 'en',
     },
     {
-      youtubeId: 'WksbcaxSp2c',
-      title: 'Everyone Trains Traps WRONG (5 BETTER Trap Exercises)',
-      channel: 'Renaissance Periodization',
+      youtubeId: 'LjqA2Mo4pVM',
+      title: 'How To Do Lu Raises For The Biggest & Strongest Shoulders',
+      channel: 'Sika Strength Clips',
       lang: 'en',
     },
   ],
@@ -1793,20 +1793,6 @@ export const EXERCISE_VIDEOS: Record<string, ExerciseVideo[]> = {
       youtubeId: 'Mg8gRq2w99Q',
       title: 'How to: Cable Front Raise (Grow your Front Delts FAST)',
       channel: 'Ben Yanes',
-      lang: 'en',
-    },
-  ],
-  'lu-raise': [
-    {
-      youtubeId: 'LjqA2Mo4pVM',
-      title: 'How To Do Lu Raises For The Biggest & Strongest Shoulders',
-      channel: 'Sika Strength Clips',
-      lang: 'en',
-    },
-    {
-      youtubeId: '-LMuMvLEopk',
-      title: 'Besser als Seitheiben - LU Raises Tutorial',
-      channel: 'Björn K.',
       lang: 'en',
     },
   ],
@@ -2550,6 +2536,198 @@ export const EXERCISE_VIDEOS: Record<string, ExerciseVideo[]> = {
       youtubeId: 'B0lIgT5PHc8',
       title: 'SkiErgTechnique | Learn How to Use the SkiErg | Concept2',
       channel: 'concept2usa',
+      lang: 'en',
+    },
+  ],
+  'plate-loaded-chest-press': [
+    {
+      youtubeId: 'VD87nJDBt9Q',
+      title: '¿Cómo realizar correctamtne un press de pecho en máquina Hammer?',
+      channel: 'Deportika Online',
+      lang: 'es',
+    },
+    {
+      youtubeId: '4J5Ww3gXSkI',
+      title: 'Press Plano en Máquina HAMMER. Press Plano CONVERGENTE. EJERCICIOS PARA PECHO.',
+      channel: 'Dorian Fit',
+      lang: 'es',
+    },
+  ],
+  'plate-loaded-incline-press': [
+    {
+      youtubeId: 'zkBAAbyhBRM',
+      title: 'Plate Loaded Incline Press Machine - Technique Guide for Upper Chest Development',
+      channel: 'connor meyler',
+      lang: 'en',
+    },
+    {
+      youtubeId: 'VesHgJR14E8',
+      title: 'INCLINE CHEST PRESS | Exercise Form Guide',
+      channel: 'Max Euceda',
+      lang: 'en',
+    },
+  ],
+  'machine-row': [
+    {
+      youtubeId: 'S9nhkP0A7Fg',
+      title: 'Remo Sentado en Máquina con apoyo al pecho / Seated Chest-Supported Row',
+      channel: 'Hercules Magganas',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'RfblWBArs4k',
+      title: 'How to Perform The Chest Supported Machine Row',
+      channel: 'Exercise Healthcare Australia',
+      lang: 'en',
+    },
+  ],
+  'machine-pulldown': [
+    {
+      youtubeId: 'YSXsKvYgSyw',
+      title:
+        'How To Do A MACHINE FRONT LAT PULLDOWN (Hammer Strength) | Exercise Demonstration Video and Guide',
+      channel: 'Live Lean TV Daily Exercises',
+      lang: 'en',
+    },
+    {
+      youtubeId: 'tYYRyMYlWKA',
+      title: 'Tutorial: Plate Loaded Iso-Lateral Front Lat Pulldown (IL-PD)',
+      channel: 'Keren Zumba',
+      lang: 'en',
+    },
+  ],
+  'hip-abduction': [
+    {
+      youtubeId: 'FIvE2piaE6o',
+      title:
+        'Abductores sentado en máquina - TÉCNICA - Ejercicios para Glúteos (Énfasis Abductores)',
+      channel: 'ROA FIT | Entrenador personal Fitness',
+      lang: 'es',
+    },
+  ],
+  'hip-adduction': [
+    {
+      youtubeId: 'gm8oEdCQg4o',
+      title: 'Aductores en máquina| Seated Hip Adduction Machine',
+      channel: 'Trainer Alex León',
+      lang: 'es',
+    },
+  ],
+  'seated-calf-raise': [
+    {
+      youtubeId: 'Hq7ZnmkuZWM',
+      title:
+        'Seated Calf Raise (Elevación de talones sentado en máquina) // Técnica y Puntos clave',
+      channel: 'Grizzly Performance Programming',
+      lang: 'es',
+    },
+  ],
+  'cable-rope-hammer-curl': [
+    {
+      youtubeId: 'gL428OTY9Bo',
+      title: 'Curl martillo en polea con cuerda: agarre NEUTRO y control 💪',
+      channel: 'Vitar Club',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'ZCeAgRrwkS4',
+      title: 'Curl Martillo en Polea ✅ Técnica Correcta',
+      channel: 'ERRE COMPLETE',
+      lang: 'es',
+    },
+  ],
+  'cable-curl': [
+    {
+      youtubeId: 'M6O2A4t3P9U',
+      title: 'Curl de bíceps en polea con barra: cómo hacerlo BIEN 💪',
+      channel: 'Vitar Club',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'h7U1MkLY6s8',
+      title: 'Curl para BÍCEPS con barra polea baja | Manuel Escalera',
+      channel: 'Manuel Escalera',
+      lang: 'es',
+    },
+  ],
+  'machine-dip': [
+    {
+      youtubeId: 'pMarNxAvHPc',
+      title: 'How To Do A MACHINE SEATED DIP | Exercise Demonstration Video and Guide',
+      channel: 'Live Lean TV Daily Exercises',
+      lang: 'en',
+    },
+  ],
+  'cable-rear-delt-fly': [
+    {
+      youtubeId: 'IaPphp40p64',
+      title: 'How To: Standing Cable Reverse Fly',
+      channel: 'Live Lean TV Daily Exercises',
+      lang: 'en',
+    },
+    {
+      youtubeId: 'QRUaTRQ_M64',
+      title: 'Rear Delt Cable Fly (How To | Form Tutorial)',
+      channel: 'Average To Jacked',
+      lang: 'en',
+    },
+  ],
+  'machine-crunch': [
+    {
+      youtubeId: 'DLU0RKjZV2g',
+      title: '✅ Encogimiento o Crunch para ABDOMEN en MÁQUINA',
+      channel: 'Manuel Escalera',
+      lang: 'es',
+    },
+    {
+      youtubeId: '0kLWho-pEdQ',
+      title: 'Machine Ab Crunch: How To',
+      channel: 'Hammer Fitness',
+      lang: 'en',
+    },
+  ],
+  'dumbbell-romanian-deadlift': [
+    {
+      youtubeId: '9j_L1KgpK8Y',
+      title: 'Cómo Hacer un Peso Muerto Rumano con Mancuernas (Tutorial Paso a Paso)',
+      channel: 'Your House Fitness',
+      lang: 'es',
+    },
+    {
+      youtubeId: 'uHjmzu_JRXk',
+      title: 'Peso Muerto Rumano con Mancuernas ✅ Técnica Correcta',
+      channel: 'ERRE COMPLETE',
+      lang: 'es',
+    },
+  ],
+  'machine-back-extension': [
+    {
+      youtubeId: 'l1BmzpEiPQI',
+      title:
+        'How To Do A SEATED MACHINE BACK EXTENSION (Matrix) | Exercise Demonstration Video and Guide',
+      channel: 'Live Lean TV Daily Exercises',
+      lang: 'en',
+    },
+    {
+      youtubeId: 'ecrruP-wuPs',
+      title: 'Exercise How-To: Pin Loaded Machine Back Extension',
+      channel: 'utsarec',
+      lang: 'en',
+    },
+  ],
+  'chest-supported-t-bar-row': [
+    {
+      youtubeId: 'vMw3l6tESEc',
+      title: 'Chest Supported T-Bar Row Machine | Back Training Technique',
+      channel: 'Andrew Coates',
+      lang: 'en',
+    },
+  ],
+  'plate-loaded-decline-press': [
+    {
+      youtubeId: 'K5tW6bSBgWw',
+      title: 'Decline Hammer Strength Chest Press',
+      channel: 'FITASTIC',
       lang: 'en',
     },
   ],

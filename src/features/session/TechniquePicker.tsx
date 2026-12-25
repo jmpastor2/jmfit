@@ -25,7 +25,7 @@ export function TechniquePicker({
       <legend className="spec mb-1.5">Cómo hacer las series</legend>
       <div role="radiogroup" className="divide-y divide-line border-y border-line">
         {options.map((o) => {
-          const on = value === o.id
+          const on = (value === 'straight' ? undefined : value) === o.id
           return (
             <button
               key={o.label}

@@ -10,9 +10,11 @@ import {
   minisOf,
   miniTargets,
   nextInShape,
+  ownTechnique,
   recommend,
   shapeLike,
   shapeWork,
+  stepOf,
   techniquesFor,
   topsOf,
   type HistorySession,
@@ -150,6 +152,8 @@ export interface ExerciseBlock {
   /** Short sets that follow the last work set (drop set, rest-pause, myo-reps). */
   doneMinis: number
   plannedMinis: number
+  /** The technique was not chosen: it is how the exercise was done the last time. */
+  own: boolean
   /** The warm-up to choose, on or off; null where there is none, or once the work has started. */
   warmup: { sets: SetTarget[]; on: boolean } | null
 }
@@ -160,6 +164,51 @@ export const isMini = (s: Pick<LoggedSet, 'kind'>) => s.kind === 'drop'
 /** Nothing left to do in the exercise, short sets included. */
 export const blockDone = (b: ExerciseBlock) =>
   b.doneWork >= b.plannedWork && b.doneMinis >= b.plannedMinis
+
+/** The exercise to go on with: the next one, or one that was skipped with its machine taken. */
+export const nextBlock = (blocks: readonly ExerciseBlock[], index: number) =>
+  blocks.find((b) => b.index > index && !blockDone(b)) ??
+  blocks.find((b) => b.index < index && !b.slot.dynamic && b.doneWork === 0 && b.plannedWork > 0)
+
+/**
+ * Where to go after a work set of a superset: to the next of its exercises with sets left, in a
+ * circle, and the rest comes when the round closes. Null out of a superset, or with it finished.
+ */
+export function nextInSuperset(
+  blocks: readonly ExerciseBlock[],
+  after: ExerciseBlock,
+): { block: ExerciseBlock; rest: number } | null {
+  const group = supersetOf(blocks, after.slot).map((b) => (b.index === after.index ? after : b))
+  if (group.length < 2) return null
+  const at = group.indexOf(after)
+  const next = [...group.slice(at + 1), ...group.slice(0, at + 1)].find((b) => !blockDone(b))
+  if (!next) return null
+  const closes = group.indexOf(next) <= at
+  return { block: next, rest: closes ? Math.max(...group.map((b) => b.slot.restSec)) : 0 }
+}
+
+/** The exercises done back to back with one, itself included. */
+export const supersetOf = (blocks: readonly ExerciseBlock[], slot: Slot) =>
+  slot.superset ? blocks.filter((b) => b.slot.superset === slot.superset && !b.slot.dynamic) : []
+
+const LETTERS = 'ABCDEFGH'
+
+/** The plan with two exercises done back to back; one already in a superset takes the other in. */
+export function linkSuperset(plan: readonly Slot[], a: number, b: number): Slot[] {
+  const used = new Set(plan.map((s) => s.superset))
+  const letter =
+    plan[a]?.superset ?? plan[b]?.superset ?? [...LETTERS].find((l) => !used.has(l)) ?? 'A'
+  return plan.map((s, i) => (i === a || i === b ? { ...s, superset: letter } : s))
+}
+
+/** The plan without a letter left on its own: a superset takes two. */
+export function tidySupersets(plan: readonly Slot[]): Slot[] {
+  return plan.map((s) => {
+    if (!s.superset || plan.filter((o) => o.superset === s.superset).length > 1) return s
+    const { superset: _alone, ...rest } = s
+    return rest
+  })
+}
 
 /**
  * The rows of one exercise in the session: the engine's warm-ups and work targets, each paired
@@ -177,11 +226,23 @@ export function buildBlock(args: {
   bodyweight: number | null
   /** To know which muscles the exercises already done worked. */
   lookup?: (id: string) => Pick<Exercise, 'primary'>
+  /** Out of a program: with nothing chosen, each exercise is done the way it was last time. */
+  free?: boolean
 }): ExerciseBlock {
-  const { index, slot, exercise, logged, deload } = args
+  const { index, logged, deload, history } = args
+  const step = stepOf(args.exercise, history)
+  const exercise =
+    step === args.exercise.increment ? args.exercise : { ...args.exercise, increment: step }
+  const own =
+    args.free && !args.slot.technique && !deload ? ownTechnique(history, exercise) : undefined
+  const slot = own ? { ...args.slot, technique: own } : args.slot
   // A deload week is for recovering: no techniques in it.
   const technique = deload ? undefined : slot.technique
-  const { recommendation, work: workTargets, warmup } = prescribe(args, technique)
+  const {
+    recommendation,
+    work: workTargets,
+    warmup,
+  } = prescribe({ ...args, slot, exercise }, technique)
   const shaped = technique === 'pyramid' || technique === 'reverse'
   const mine = logged
     .filter((s) => s.exerciseIndex === index)
@@ -297,6 +358,7 @@ export function buildBlock(args: {
     plannedWork: workTargets.length,
     doneMinis: minis.length,
     plannedMinis,
+    own: own != null,
     warmup: work.length ? null : warmup,
   }
 }

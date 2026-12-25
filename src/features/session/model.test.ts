@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkoutFull } from '@/data/rows'
 import type { Exercise, LoggedSet, Slot } from '@/domain/types'
-import { buildBlock, historyFor, nextSetIndex, quickFill, topSets } from './model'
+import {
+  buildBlock,
+  historyFor,
+  linkSuperset,
+  nextBlock,
+  nextInSuperset,
+  nextSetIndex,
+  quickFill,
+  tidySupersets,
+  topSets,
+} from './model'
 import { mesoWeek } from './useStartWorkout'
 
 const bench: Exercise = {
@@ -418,5 +428,91 @@ describe('quickFill', () => {
       bodyweight: 78,
     })
     expect(quickFill(b, 'now', [], now)).toBeNull()
+  })
+})
+
+describe('an exercise done climbing the last time', () => {
+  const climb = [set('a', 0, 50, 10), set('a', 1, 60, 8), set('a', 2, 80, 6)]
+  const block = (over: Partial<Slot> = {}, free = true) =>
+    buildBlock({
+      index: 0,
+      slot: { ...slot, ...over },
+      exercise: bench,
+      history: [{ date: '2026-12-20T18:00:00Z', sets: topSets(climb), climb }],
+      logged: [],
+      deload: false,
+      readiness: 'normal',
+      bodyweight: 78,
+      free,
+    })
+  const loads = (b: ReturnType<typeof block>) =>
+    b.rows.filter((r) => r.target.kind === 'work').map((r) => r.target.weight)
+
+  it('is asked for climbing, and says it was not chosen', () => {
+    const b = block()
+    expect(loads(b)).toEqual([50, 60, 80])
+    expect(b.slot.technique).toBe('pyramid')
+    expect(b.own).toBe(true)
+  })
+  it('stays straight when picked by hand, or written in a program', () => {
+    expect(loads(block({ technique: 'straight' }))).toEqual([80, 80, 80])
+    expect(block({}, false).own).toBe(false)
+    expect(loads(block({}, false))).toEqual([80, 80, 80])
+  })
+})
+
+describe('supersets', () => {
+  const plan = (n: number, letters: Record<number, string> = {}): Slot[] =>
+    Array.from({ length: n }, (_, i) => ({
+      ...slot,
+      id: `s${i}`,
+      restSec: 60 + i * 30,
+      ...(letters[i] ? { superset: letters[i] } : {}),
+    }))
+  /** The session with so many work sets done in each exercise. */
+  const blocksOf = (slots: Slot[], done: number[]) => {
+    const logged = done.flatMap((n, exerciseIndex) =>
+      Array.from({ length: n }, (_, i) => ({ ...set('now', i, 80, 8), exerciseIndex })),
+    )
+    return slots.map((s, index) =>
+      buildBlock({
+        index,
+        slot: s,
+        exercise: bench,
+        history: [],
+        logged,
+        deload: false,
+        readiness: 'normal',
+        bodyweight: 78,
+      }),
+    )
+  }
+  const turn = (done: number[], at: number) => {
+    const blocks = blocksOf(plan(3, { 0: 'A', 2: 'A' }), done)
+    const t = nextInSuperset(blocks, blocks[at]!)
+    return t && [t.block.index, t.rest]
+  }
+
+  it('goes from one to the other and rests when the round closes', () => {
+    expect(turn([1, 0, 0], 0)).toEqual([2, 0])
+    expect(turn([1, 0, 1], 2)).toEqual([0, 120])
+    // Joined with one of them already started.
+    expect(turn([3, 0, 1], 2)).toEqual([2, 120])
+    expect(turn([3, 0, 3], 2)).toBeNull()
+    expect(turn([0, 1, 0], 1)).toBeNull()
+  })
+  it('links two exercises with a letter of their own, and none is left alone', () => {
+    const letters = (slots: Slot[]) => slots.map((s) => s.superset ?? '-').join('')
+    expect(letters(linkSuperset(plan(4), 0, 2))).toBe('A-A-')
+    expect(letters(linkSuperset(plan(4, { 0: 'A', 1: 'A' }), 2, 3))).toBe('AABB')
+    expect(letters(linkSuperset(plan(4, { 0: 'A', 1: 'A' }), 3, 1))).toBe('AA-A')
+    expect(letters(tidySupersets(plan(3, { 0: 'A', 1: 'B', 2: 'B' })))).toBe('-BB')
+  })
+  it('goes back to the exercise skipped once there is nothing after', () => {
+    const at = (done: number[], from: number) => nextBlock(blocksOf(plan(3), done), from)?.index
+    expect(at([3, 0, 0], 0)).toBe(1)
+    expect(at([3, 0, 3], 2)).toBe(1)
+    // One left half done was left on purpose.
+    expect(at([3, 1, 3], 2)).toBeUndefined()
   })
 })

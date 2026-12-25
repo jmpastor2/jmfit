@@ -33,11 +33,16 @@ import {
   buildBlock,
   historyFor,
   isMini,
+  linkSuperset,
   newId,
+  nextBlock,
+  nextInSuperset,
   nextSetIndex,
   quickFill,
   restAfter,
   slotFor,
+  supersetOf,
+  tidySupersets,
   withExercise,
   type ExerciseBlock,
   type RowState,
@@ -136,6 +141,7 @@ function Session({ workout }: { workout: WorkoutFull }) {
         readiness: readiness.level,
         bodyweight: workout.bodyweight,
         lookup,
+        free: workout.programId == null,
       })
     },
     [workout, lookup, sets, workouts, readiness.level],
@@ -233,39 +239,23 @@ function Session({ workout }: { workout: WorkoutFull }) {
     const after = blockAt(block.slot, block.index, [...logged, set])
     const finished = blockDone(after)
     const pendingMinis = after.doneWork >= after.plannedWork && !finished
-    // Superset: go straight to the partner exercise; the rest comes after the partner's set.
-    const partner =
-      set.kind !== 'warmup' && block.slot.superset && !pendingMinis
-        ? blocks.find(
-            (b) =>
-              b.index !== block.index &&
-              b.slot.superset === block.slot.superset &&
-              b.doneWork < b.plannedWork &&
-              b.doneWork < after.doneWork,
-          )
-        : undefined
+    const turn = set.kind !== 'warmup' && !pendingMinis ? nextInSuperset(blocks, after) : null
     saveDraft(workout.id, null)
     setFresh({ id: set.id, pr: prs.length > 0 })
     buzz(prs.length ? [15, 40, 30] : 12)
     if (prs.length) setBurst({ ...prBurst(prs[0]!), exercise: block.exercise.name })
-    if (partner) {
-      restTimer.stop()
-      setFocus(partner.index)
-      queued(saveSets([set]))
-      return
-    }
     // On to the next exercise. With none left (the last one, a free session) this card stays
     // open with «Añadir serie» at hand, instead of folding the screen away under the thumb.
-    const next = finished ? blocks.find((b) => b.index > block.index && !blockDone(b)) : after
-    const rest = restAfter(block, set, values.ramp)
+    const next = turn?.block ?? (finished ? nextBlock(blocks, block.index) : after)
+    const rest = turn ? turn.rest : restAfter(block, set, values.ramp)
     if (next && rest > 0)
       restTimer.start(
         rest,
-        next === after ? block.exercise.name : `Siguiente: ${next.exercise.name}`,
+        next.index === block.index ? block.exercise.name : `Siguiente: ${next.exercise.name}`,
         comingUp(next),
       )
     else restTimer.stop()
-    if (finished && next) setFocus(next.index)
+    if (next && next.index !== block.index) setFocus(next.index)
     holdActiveSet()
     queued(saveSets([set]))
   }
@@ -276,7 +266,7 @@ function Session({ workout }: { workout: WorkoutFull }) {
       i === block.index ? { ...s, minis: block.doneMinis } : s,
     )
     restTimer.stop()
-    const next = blocks.find((b) => b.index > block.index && !blockDone(b))
+    const next = nextBlock(blocks, block.index)
     if (next) {
       restTimer.start(block.slot.restSec, `Siguiente: ${next.exercise.name}`, comingUp(next))
       setFocus(next.index)
@@ -288,10 +278,23 @@ function Session({ workout }: { workout: WorkoutFull }) {
     const plan = workout.plan.map((s, i) => {
       if (i !== index) return s
       const { technique: _old, minis: _done, ...rest } = s
-      return technique ? { ...rest, technique } : rest
+      // Straight sets picked by hand stay so, whatever was done the last time.
+      return { ...rest, technique: technique ?? 'straight' }
     })
     saveDraft(workout.id, null)
     queued(saveWorkout({ ...workout, plan }))
+  }
+
+  const link = (index: number, other: number | null) => {
+    const plan =
+      other == null
+        ? workout.plan.map((s, i) => {
+            if (i !== index) return s
+            const { superset: _left, ...rest } = s
+            return rest
+          })
+        : linkSuperset(workout.plan, index, other)
+    queued(saveWorkout({ ...workout, plan: tidySupersets(plan) }))
   }
 
   const setWarmup = (index: number, warmup: boolean) => {
@@ -354,7 +357,8 @@ function Session({ workout }: { workout: WorkoutFull }) {
     }
     // Work sets already done stay with the exercise they were done on; the replacement comes
     // right after it with the sets that were left, and later exercises move down one place.
-    const kept = { ...slot, sets: doneWork }
+    const { superset: _goesOn, ...own } = slot
+    const kept = { ...own, sets: doneWork }
     const replacement = {
       ...withExercise(slot, from, e),
       id: newId(),
@@ -378,9 +382,7 @@ function Session({ workout }: { workout: WorkoutFull }) {
   const fillRemaining = async (block: ExerciseBlock) => {
     const q = quickFill(block, workout.id, logged, nowDate())
     if (!q) return
-    const next = block.plannedMinis
-      ? undefined
-      : blocks.find((b) => b.index > block.index && !blockDone(b))
+    const next = block.plannedMinis ? undefined : nextBlock(blocks, block.index)
     if (next) setFocus(next.index)
     const prs = q.sets.flatMap((s) => detectPRs(s, prior(s.exerciseId, s.id)))
     if (prs.length) setBurst({ ...prBurst(prs[0]!), exercise: block.exercise.name })
@@ -398,7 +400,7 @@ function Session({ workout }: { workout: WorkoutFull }) {
     const moved = logged
       .filter((s) => s.exerciseIndex > index)
       .map((s) => ({ ...s, exerciseIndex: s.exerciseIndex - 1 }))
-    const plan = workout.plan.filter((_, i) => i !== index)
+    const plan = tidySupersets(workout.plan.filter((_, i) => i !== index))
     setFocus(null)
     queued(saveWorkout({ ...workout, plan }))
     queued(deleteSets(ids))
@@ -470,6 +472,11 @@ function Session({ workout }: { workout: WorkoutFull }) {
                 onRemove={() => removeExercise(b.index)}
                 onTechnique={(t) => setTechnique(b.index, t)}
                 onWarmup={(on) => setWarmup(b.index, on)}
+                partners={supersetOf(blocks, b.slot).filter((o) => o.index !== b.index)}
+                linkable={blocks.filter(
+                  (o) => o.index !== b.index && !o.slot.dynamic && !blockDone(o),
+                )}
+                onLink={(other) => link(b.index, other)}
                 onEndMinis={() => endMinis(b)}
                 onEditSet={async (set) => queued(saveSets([set]))}
                 quick={quickFill(b, workout.id, logged, renderNow)}

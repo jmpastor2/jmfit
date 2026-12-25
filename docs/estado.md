@@ -235,6 +235,18 @@ Forja 1.0 sustituye a JM Fit v3 (la app vieja queda en el historial de git; su e
   - Subir el peso y hacer menos repeticiones se leía como una serie demasiado dura y proponía bajar (70 × 8 → 65). Solo
     baja con el fondo del rango sin alcanzar o con el RIR muy por debajo (`floor` en `adjustNextSet`).
 
+- Repaso del sistema de entreno con las 26 sesiones reales (2026-12-26):
+  - **Pirámide sola** (`ownTechnique`): fuera de un programa, un ejercicio que la última vez se hizo subiendo (3 series o
+    más; 42 de 116 lo son) se pide igual, con «como la última vez» en su tarjeta. «Series normales» a mano se guarda
+    como `straight` y manda. Al guardar las rutinas como programa, la pirámide queda escrita.
+  - **Salto real de cada máquina** (`stepOf`): medio salto si se ha movido un peso entre dos (27,5 en una de 5); el doble
+    en una polea que con 4 pesos o más solo ha ido de 5 en 5.
+  - **Superserie desde la sesión** (menú del ejercicio): `linkSuperset`, `tidySupersets`. El turno va en círculo y el
+    descanso, el mayor de los dos, llega al cerrar la vuelta (`nextInSuperset`). Las rutinas propias la recuerdan.
+  - Al acabar el último ejercicio se vuelve al que se saltó sin ninguna serie (`nextBlock`).
+  - Catálogo: vídeo para 13 ejercicios que no tenían (los tres de máquina que más usa, entre ellos), tres máquinas nuevas y
+    «Lu raise» fuera por duplicado. Vídeos comprobados por título, autor y miniatura, no vistos enteros.
+
 ## Pendiente
 
 1. Publicar: GitHub → Settings → Pages → Source: **GitHub Actions** (una vez), y push a `main`.

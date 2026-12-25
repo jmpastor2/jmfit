@@ -66,7 +66,7 @@ export function Button({
           aria-hidden
         />
       ) : (
-        leading
+        leading && <span className="shrink-0">{leading}</span>
       )}
       {children}
       {trailing}

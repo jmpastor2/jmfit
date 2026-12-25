@@ -7,12 +7,18 @@ import { Badge, SectionTitle, Skeleton } from '@/components/ui/primitives'
 import { useToast } from '@/components/ui/Toast'
 import { useActiveProgram, useProgramActions, useScans, useSets, useWorkouts } from '@/data/hooks'
 import type { Program, WorkoutFull } from '@/data/rows'
-import { formatNumber, isDynamicWorkout, localDateKey, tonnage } from '@/domain/training'
-import type { Exercise, LoggedSet, ZoneMinutes } from '@/domain/types'
+import {
+  formatNumber,
+  isDynamicWorkout,
+  localDateKey,
+  ownTechnique,
+  tonnage,
+} from '@/domain/training'
+import type { Exercise, LoggedSet, Slot, ZoneMinutes } from '@/domain/types'
 import { resultOf, resultText } from '@/features/dynamic/engine'
 import { Rhythm } from '@/features/dynamic/Rhythm'
 import { useExerciseLookup } from '@/features/exercise/lookup'
-import { newId } from '@/features/session/model'
+import { historyFor, newId } from '@/features/session/model'
 import { mesoWeek, useStartWorkout } from '@/features/session/useStartWorkout'
 import { useNow } from '@/lib/useNow'
 import { activityName } from './activities'
@@ -161,9 +167,22 @@ function OwnRoutines({ routines }: { routines: readonly Routine[] }) {
   const { activate } = useProgramActions()
   const minutesOf = useSessionMinutes()
   const [busy, setBusy] = useState(false)
+  const sets = useSets().data
+  const workouts = useWorkouts().data
+  const lookup = useExerciseLookup()
 
   const keep = async () => {
-    const p = programFromRoutines(routines, localDateKey(new Date()), newId)
+    // A program says how each exercise is done: the pyramids done on their own are written in.
+    const asDone = (s: Slot): Slot => {
+      const history = historyFor(s.exerciseId, sets ?? [], workouts ?? [], null)
+      const technique = s.technique ?? ownTechnique(history, lookup(s.exerciseId))
+      return technique ? { ...s, technique } : s
+    }
+    const p = programFromRoutines(
+      routines.map((r) => ({ ...r, slots: r.slots.map(asDone) })),
+      localDateKey(new Date()),
+      newId,
+    )
     setBusy(true)
     try {
       await activate(p, { quiet: true })
@@ -215,7 +234,7 @@ function OwnRoutines({ routines }: { routines: readonly Routine[] }) {
           type="button"
           disabled={busy}
           onClick={() => void keep()}
-          className="spec flex min-h-11 items-center text-gold disabled:opacity-50"
+          className="spec my-0 flex min-h-11 items-center text-gold disabled:opacity-50"
         >
           Guardarlos como mi programa
         </button>

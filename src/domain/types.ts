@@ -101,9 +101,10 @@ export type Experience = 'novice' | 'intermediate' | 'advanced'
 
 /**
  * How the sets of an exercise are done, beyond straight sets. The first two shape the load from
- * set to set; the others add short sets after the last one (logged as `drop`).
+ * set to set; the others add short sets after the last one (logged as `drop`). `straight` is for
+ * straight sets chosen by hand over the pyramid the person usually does.
  */
-export type SetTechnique = 'pyramid' | 'reverse' | 'drop' | 'rest_pause' | 'myo'
+export type SetTechnique = 'pyramid' | 'reverse' | 'drop' | 'rest_pause' | 'myo' | 'straight'
 
 /** Clock-led workouts: work and rest by time, or as much as possible in one. */
 export type DynamicFormat = 'circuit' | 'tabata' | 'emom' | 'amrap' | 'ladder'
@@ -139,7 +140,7 @@ export interface Slot {
   note?: string
   /** Same letter = superset, done back to back. */
   superset?: string
-  /** Absent: straight sets. */
+  /** Absent: straight sets, or the way the person does them in a session of their own. */
   technique?: SetTechnique
   /** Short sets really done after the last one, when it ended before the usual number. */
   minis?: number

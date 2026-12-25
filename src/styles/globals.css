@@ -392,7 +392,7 @@
   }
   /* A record over the session: the mark lands like a blow and the veil lifts on its own. */
   .record-veil {
-    background: radial-gradient(60vmax 40vmax at 50% 50%, rgb(0 0 0 / 0.94), rgb(0 0 0 / 0.6));
+    background: radial-gradient(60vmax 40vmax at 50% 50%, rgb(0 0 0 / 0.98) 45%, rgb(0 0 0 / 0.66));
     animation: veil 2.6s ease-in-out both;
   }
   .record-stamp {

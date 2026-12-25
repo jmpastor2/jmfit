@@ -94,6 +94,42 @@ export function learnShape(
   return null
 }
 
+/**
+ * How the person does an exercise nobody told them how to do: climbing, when the last session
+ * climbed. Written down, it is what they will want to find next time.
+ */
+export function ownTechnique(
+  history: readonly HistorySession[],
+  exercise: ShapedExercise,
+): 'pyramid' | undefined {
+  const last = history.slice(0, 1)
+  if ((last[0]?.climb?.length ?? 0) < 3) return undefined
+  if (!techniquesFor(exercise).some((t) => t.id === 'pyramid')) return undefined
+  return learnShape(last, 'pyramid') ? 'pyramid' : undefined
+}
+
+/** Distinct loads needed to tell the step of a stack. */
+const LOADS_TO_TELL = 4
+
+/**
+ * The step between loads on the machines really used, read from what was lifted on them. A load
+ * between two steps (27,5 on a machine of 5) means there are half steps; a cable that only ever
+ * moved in fives has no plate of 2,5 to ask for.
+ */
+export function stepOf(exercise: ShapedExercise, history: readonly HistorySession[]): number {
+  const { increment, equipment, bodyweight } = exercise
+  if (bodyweight || increment <= 0) return increment
+  const loads = new Set(
+    history.flatMap((h) => (h.climb ?? h.sets).flatMap((s) => (s.weight ? [s.weight] : []))),
+  )
+  const all = (step: number) =>
+    [...loads].every((w) => Number.isInteger((w * 1000) / (step * 1000)))
+  if (!all(increment)) return all(increment / 2) ? increment / 2 : increment
+  return equipment === 'cable' && loads.size >= LOADS_TO_TELL && all(increment * 2)
+    ? increment * 2
+    : increment
+}
+
 /** The sets at the top load of a shape: the ones the engine makes progress. */
 export const topsOf = (shape: Shape | null): number => {
   if (!shape) return 1
