@@ -1,4 +1,4 @@
-# Estado (2026-12-24)
+# Estado (2026-12-26)
 
 Forja 1.0 sustituye a JM Fit v3 (la app vieja queda en el historial de git; su esquema en `legacy/`).
 
@@ -228,6 +228,12 @@ Forja 1.0 sustituye a JM Fit v3 (la app vieja queda en el historial de git; su e
     (`extraMinutes`). El error medio con sus sesiones baja de 24 a 11 minutos.
   - **Récords**: desde el 24 dic hay que ganar a otro día (`OTHER_DAY_FROM`). Subir de peso dentro de la primera sesión
     de un ejercicio daba récords falsos. Lo anterior se queda: quitarlo bajaba un nivel ya ganado.
+
+- El aviso dice lo que se va a hacer (2026-12-26, visto por el usuario entrenando el 25):
+  - El texto se fijaba al empezar el descanso. Ahora la serie abierta lo pone al día (`restTimer.setNext`, `upcoming`): peso,
+    repeticiones y RIR marcados, o el ejercicio que se abra. La voz y el descanso en grande leen lo mismo.
+  - Subir el peso y hacer menos repeticiones se leía como una serie demasiado dura y proponía bajar (70 × 8 → 65). Solo
+    baja con el fondo del rango sin alcanzar o con el RIR muy por debajo (`floor` en `adjustNextSet`).
 
 ## Pendiente
 

@@ -9,9 +9,9 @@ import { buzz, playSound, unlockAudio } from '@/lib/sound'
 import { useNow } from '@/lib/useNow'
 import type { RowState } from './model'
 import { RepGuide } from './RepGuide'
-import { fmtClock } from './restTimer'
+import { fmtClock, restTimer } from './restTimer'
 import { saveDraft, savedDraft } from './sessionUi'
-import { targetText } from './setText'
+import { targetText, upcoming } from './setText'
 
 export interface SetValues {
   weight: number | null
@@ -97,6 +97,13 @@ export function ActiveSet({
 
   const w = parseNum(weight)
   const r = parseNum(reps)
+  // The rest running is for this set: its alert says what is typed here, not what was proposed.
+  useEffect(() => {
+    restTimer.setNext(
+      upcoming(t, label.replace(/[C+]/, ''), exercise.timed, { weight: w, reps: r, rir, ramp }),
+      exercise.name,
+    )
+  }, [t, label, exercise, w, r, rir, ramp])
   const step = exercise.increment || 2.5
   const changeWeight = edit(setWeight)
   const changeReps = edit(setReps)

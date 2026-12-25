@@ -398,22 +398,31 @@ export interface AdjustNextSetInput {
   target: SetTarget
   done: { weight: number | null; reps: number | null; rir: number | null }
   increment: number
+  /** Bottom of the slot's range. The target asks for one rep more than last time: missing that
+   *  (or trading it for more weight) is not a set that was too heavy. */
+  floor?: number
 }
 
 /**
  * Adjusts the load of the next set from how the last one went. Only the weight changes; the rest
  * of `target` is returned as is.
- *  - Too hard (RIR ≤ target − 2, or reps < repMin) → ≈ −5 %, rounded down to the increment
+ *  - Too hard (RIR ≤ target − 2, or reps under the bottom of the range) → ≈ −5 %, rounded down to the increment
  *    (always at least one increment lighter, never below 0).
  *  - Too easy (RIR ≥ target + 3 and reps ≥ repMax) → + 1 increment.
  *  - Otherwise → keep the weight actually used.
  * A null RIR only allows the "reps < repMin" rule. With no weight to start from (`done.weight`
  * and `target.weight` null), the target is returned unchanged.
  */
-export function adjustNextSet({ target, done, increment }: AdjustNextSetInput): SetTarget {
+export function adjustNextSet({
+  target,
+  done,
+  increment,
+  floor = target.repMin,
+}: AdjustNextSetInput): SetTarget {
   const base = done.weight ?? target.weight
   if (base == null || done.reps == null) return target
-  const tooHard = (done.rir != null && done.rir <= target.rir - 2) || done.reps < target.repMin
+  const tooHard =
+    (done.rir != null && done.rir <= target.rir - 2) || done.reps < Math.min(floor, target.repMin)
   if (tooHard) {
     let w = roundToIncrement(base * 0.95, increment, 'down')
     if (w >= base) w = base - increment

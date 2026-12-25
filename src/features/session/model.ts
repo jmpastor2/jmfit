@@ -242,6 +242,7 @@ export function buildBlock(args: {
               target,
               done: { weight: previous.weight, reps: previous.reps, rir: previous.rir },
               increment: exercise.increment,
+              floor: slot.repMin,
             })
     }
     rows.push({ target, done })

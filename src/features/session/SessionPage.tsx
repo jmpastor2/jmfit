@@ -46,7 +46,7 @@ import { RecordBurst, type Burst } from './RecordBurst'
 import { RestPanel } from './RestPanel'
 import { fmtClock, restTimer, type RestState } from './restTimer'
 import { saveDraft, saveFocus, savedFocus } from './sessionUi'
-import { targetText } from './setText'
+import { upcoming } from './setText'
 
 /**
  * Keep the set to do in view, between the sticky header and the rest panel docked at the
@@ -548,11 +548,7 @@ function comingUp(b: ExerciseBlock): NonNullable<RestState['next']> | undefined 
   if (!row) return undefined
   const { kind } = row.target
   const n = b.rows.filter((r) => r.target.kind === kind).indexOf(row) + 1
-  const title = kind === 'warmup' ? `Calentamiento ${n}` : kind === 'drop' ? 'Sigue' : `Serie ${n}`
-  return {
-    title,
-    target: kind === 'drop' ? 'Las que salgan' : targetText(row.target, b.exercise.timed),
-  }
+  return upcoming(row.target, n, b.exercise.timed)
 }
 
 function prBurst(pr: PersonalRecord): Omit<Burst, 'exercise'> {

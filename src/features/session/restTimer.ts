@@ -54,6 +54,16 @@ export const restTimer = {
     const endsAt = Math.max(Date.now(), state.endsAt + sec * 1000)
     write({ ...state, endsAt, totalSec: Math.max(1, state.totalSec + sec) })
   },
+  /** What comes next changed (another load typed, another exercise opened): the alert says it. */
+  setNext(next: NonNullable<RestState['next']>, exercise: string) {
+    // Once it has ended it was already announced: touching it would announce it again.
+    if (!state || state.endsAt <= Date.now()) return
+    const { next: was } = state
+    // «Siguiente: Remo» stays so for the row.
+    const label = state.label.endsWith(exercise) ? state.label : exercise
+    if (was?.title === next.title && was.target === next.target && state.label === label) return
+    write({ ...state, next, label })
+  },
   stop() {
     write(null)
   },

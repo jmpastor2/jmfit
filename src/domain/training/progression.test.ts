@@ -622,6 +622,18 @@ describe('adjustNextSet', () => {
     ).toBe(95)
   })
 
+  it('keeps a load raised on purpose while the reps stay in the range', () => {
+    // Asked for 60 × 10; 70 × 8 is more weight, not a set that went wrong.
+    const chase: SetTarget = { ...target, weight: 60, repMin: 10, repMax: 10 }
+    const after = (weight: number, reps: number, rir = 2) =>
+      adjustNextSet({ target: chase, done: { weight, reps, rir }, increment: 5, floor: 6 }).weight
+    expect(after(70, 8)).toBe(70)
+    expect(after(75, 6)).toBe(75)
+    expect(after(60, 9)).toBe(60)
+    expect(after(75, 5)).toBe(70)
+    expect(after(75, 8, 0)).toBe(70)
+  })
+
   it('drops at least one increment', () => {
     expect(
       adjustNextSet({ target, done: { weight: 20, reps: 5, rir: 0 }, increment: 5 }).weight,
