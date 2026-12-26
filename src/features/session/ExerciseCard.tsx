@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { Check, ChevronDown, MoreHorizontal, Pencil, PlayCircle } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { SwitchTrack } from '@/components/ui/primitives'
 import { Sheet } from '@/components/ui/Sheet'
@@ -10,8 +10,10 @@ import type { LoggedSet, SetTechnique } from '@/domain/types'
 import { TechniqueSheet } from '@/features/exercise/TechniqueSheet'
 import { ActiveSet, type SetValues } from './ActiveSet'
 import { EditSetSheet } from './EditSetSheet'
-import { blockDone, type ExerciseBlock, type QuickFill, type RowState } from './model'
+import { blockDone, supersetName, type ExerciseBlock, type QuickFill, type RowState } from './model'
+import { RoundStrip } from './RoundStrip'
 import { kg, targetText } from './setText'
+import { SupersetSheet } from './SupersetSheet'
 import { TechniquePicker } from './TechniquePicker'
 
 export function ExerciseCard({
@@ -27,9 +29,11 @@ export function ExerciseCard({
   onRemove,
   onTechnique,
   onWarmup,
-  partners,
-  linkable,
-  onLink,
+  group,
+  joinable,
+  onGroup,
+  onGroupNew,
+  onGo,
   onEndMinis,
   onEditSet,
   onDeleteSet,
@@ -51,12 +55,15 @@ export function ExerciseCard({
   onRemove: () => void
   onTechnique: (t: SetTechnique | undefined) => void
   onWarmup: (on: boolean) => void
-  /** The others done back to back with it. */
-  partners: ExerciseBlock[]
+  /** The exercises done back to back, this one included; none when it is on its own. */
+  group: ExerciseBlock[]
   /** Exercises of the session it could be done back to back with. */
-  linkable: ExerciseBlock[]
-  /** Back to back with another one; null: on its own again. */
-  onLink: (other: number | null) => void
+  joinable: ExerciseBlock[]
+  /** Back to back with those others, or on its own again with none. */
+  onGroup: (others: number[]) => void
+  /** The same with one that is not in the session yet. */
+  onGroupNew: () => void
+  onGo: (index: number) => void
   onEndMinis: () => void
   onEditSet: (set: LoggedSet) => Promise<void>
   onDeleteSet: (set: LoggedSet) => Promise<void>
@@ -69,7 +76,9 @@ export function ExerciseCard({
   const { exercise, recommendation, rows, doneWork, plannedWork } = block
   const [technique, setTechnique] = useState(false)
   const [menu, setMenu] = useState(false)
-  const [linking, setLinking] = useState(false)
+  const [joining, setJoining] = useState(false)
+  const joined = group.length > 1
+  const isJoined = (index: number) => group.some((b) => b.index === index)
   const [editing, setEditing] = useState<{ set: LoggedSet; label: string } | null>(null)
   const complete = plannedWork > 0 && blockDone(block)
   const setTechniqueInfo = techniqueInfo(block.slot.technique)
@@ -92,6 +101,9 @@ export function ExerciseCard({
         'card overflow-hidden',
         open && 'border-line-strong',
         complete && 'card-done',
+        // One panel for the exercises done back to back.
+        isJoined(block.index - 1) && '-mt-[13px] rounded-t-none',
+        isJoined(block.index + 1) && 'rounded-b-none',
       )}
     >
       <button
@@ -129,9 +141,10 @@ export function ExerciseCard({
               {block.own ? ', como la última vez' : ''}
             </span>
           )}
-          {partners.length > 0 && (
+          {joined && (
             <span className="mt-0.5 block text-[12.5px] font-medium text-gold">
-              Superserie con {listed(partners.map((p) => p.exercise.name))}
+              {supersetName(group.length)} · {group.findIndex((b) => b.index === block.index) + 1}{' '}
+              de {group.length}
             </span>
           )}
         </span>
@@ -211,23 +224,34 @@ export function ExerciseCard({
             </button>
           )}
 
+          {joined && activeRow === -1 && (
+            <RoundStrip group={group} index={block.index} onGo={onGo} />
+          )}
+
           <ul className="mt-4 flex flex-col">
             {rows.map((row, i) =>
               i === activeRow ? (
-                <ActiveSet
-                  // A new target (the engine adjusted it after the last set) remounts the fields.
-                  key={`a-${i}-${row.target.weight}-${row.target.repMin}-${row.target.rir}`}
-                  row={row}
-                  label={rowLabel(rows, i)}
-                  exercise={exercise}
-                  workoutId={workoutId}
-                  draftAt={`${block.index}:${exercise.id}:${i}`}
-                  technique={block.slot.technique}
-                  onEndMinis={onEndMinis}
-                  onLog={(v) => onLog(row, v)}
-                  barKg={barKg}
-                  plates={plates}
-                />
+                <Fragment key={`now-${i}`}>
+                  {joined && (
+                    <li>
+                      <RoundStrip group={group} index={block.index} onGo={onGo} />
+                    </li>
+                  )}
+                  <ActiveSet
+                    // A new target (the engine adjusted it after the last set) remounts the fields.
+                    key={`a-${i}-${row.target.weight}-${row.target.repMin}-${row.target.rir}`}
+                    row={row}
+                    label={rowLabel(rows, i)}
+                    exercise={exercise}
+                    workoutId={workoutId}
+                    draftAt={`${block.index}:${exercise.id}:${i}`}
+                    technique={block.slot.technique}
+                    onEndMinis={onEndMinis}
+                    onLog={(v) => onLog(row, v)}
+                    barKg={barKg}
+                    plates={plates}
+                  />
+                </Fragment>
               ) : (
                 <SetLine
                   key={`s-${i}`}
@@ -311,31 +335,18 @@ export function ExerciseCard({
           >
             Añadir una serie
           </Button>
-          {partners.length > 0 ? (
-            <Button
-              variant="secondary"
-              block
-              onClick={() => {
-                setMenu(false)
-                onLink(null)
-              }}
-            >
-              Quitar de la superserie
-            </Button>
-          ) : (
-            linkable.length > 0 && (
-              <Button
-                variant="secondary"
-                block
-                onClick={() => {
-                  setMenu(false)
-                  setLinking(true)
-                }}
-              >
-                Hacer en superserie con otro
-              </Button>
-            )
-          )}
+          <Button
+            variant="secondary"
+            block
+            onClick={() => {
+              setMenu(false)
+              setJoining(true)
+            }}
+          >
+            {joined
+              ? `Cambiar la ${supersetName(group.length).toLowerCase()}`
+              : 'Superserie o triserie'}
+          </Button>
           <Button
             variant="danger"
             block
@@ -348,30 +359,21 @@ export function ExerciseCard({
           </Button>
         </div>
       </Sheet>
-      <Sheet open={linking} onClose={() => setLinking(false)} title="Superserie con">
-        <p className="mb-2 text-[13.5px] text-muted">
-          Una serie de cada uno, seguidas. El descanso llega al acabar la vuelta.
-        </p>
-        <ul className="divide-y divide-line border-y border-line pb-0">
-          {linkable.map((o) => (
-            <li key={o.index}>
-              <button
-                type="button"
-                onClick={() => {
-                  setLinking(false)
-                  onLink(o.index)
-                }}
-                className="flex min-h-[56px] w-full items-center justify-between gap-3 py-2 text-left active:bg-panel-2"
-              >
-                <span className="text-[15px] font-medium">{o.exercise.name}</span>
-                <span className="shrink-0 text-[12.5px] text-muted">
-                  {o.doneWork}/{o.plannedWork} series
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Sheet>
+      <SupersetSheet
+        open={joining}
+        onClose={() => setJoining(false)}
+        name={exercise.name}
+        options={joinable}
+        partners={group.filter((b) => b.index !== block.index)}
+        onSave={(others) => {
+          setJoining(false)
+          onGroup(others)
+        }}
+        onNew={() => {
+          setJoining(false)
+          onGroupNew()
+        }}
+      />
     </li>
   )
 }

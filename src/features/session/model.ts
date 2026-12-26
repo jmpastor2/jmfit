@@ -193,12 +193,39 @@ export const supersetOf = (blocks: readonly ExerciseBlock[], slot: Slot) =>
 
 const LETTERS = 'ABCDEFGH'
 
-/** The plan with two exercises done back to back; one already in a superset takes the other in. */
-export function linkSuperset(plan: readonly Slot[], a: number, b: number): Slot[] {
+/** What it is called, by how many take part. */
+export const supersetName = (n: number) =>
+  n < 3 ? 'Superserie' : n === 3 ? 'Triserie' : 'Serie gigante'
+
+/** Where each slot goes for the exercises of a superset to be together, at its first one. */
+export const supersetOrder = (plan: readonly Slot[]): number[] =>
+  plan.flatMap((s, i) => {
+    if (!s.superset) return [i]
+    const group = plan.flatMap((o, j) => (o.superset === s.superset ? [j] : []))
+    return group[0] === i ? group : []
+  })
+
+/**
+ * The plan with one exercise done back to back with those others and no more (with none, on its
+ * own again), next to each other. `from` says where each slot was, to move what is logged.
+ */
+export function groupSlots(
+  plan: readonly Slot[],
+  at: number,
+  others: readonly number[],
+): { plan: Slot[]; from: number[] } {
   const used = new Set(plan.map((s) => s.superset))
-  const letter =
-    plan[a]?.superset ?? plan[b]?.superset ?? [...LETTERS].find((l) => !used.has(l)) ?? 'A'
-  return plan.map((s, i) => (i === a || i === b ? { ...s, superset: letter } : s))
+  const letter = plan[at]?.superset ?? [...LETTERS].find((l) => !used.has(l)) ?? 'A'
+  const next = tidySupersets(
+    plan.map((s, i) => {
+      if (others.length && (i === at || others.includes(i))) return { ...s, superset: letter }
+      if (s.superset !== letter || (!others.length && i !== at)) return s
+      const { superset: _left, ...rest } = s
+      return rest
+    }),
+  )
+  const from = supersetOrder(next)
+  return { plan: from.map((i) => next[i]!), from }
 }
 
 /** The plan without a letter left on its own: a superset takes two. */

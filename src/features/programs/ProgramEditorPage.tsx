@@ -778,7 +778,7 @@ function SlotSheet({
           )}
 
           <div>
-            <div className="mb-1.5 text-[13px] font-medium text-ink-2">Superserie</div>
+            <div className="mb-1.5 text-[13px] font-medium text-ink-2">Superserie o triserie</div>
             <Segmented
               value={slot.superset ?? 'none'}
               onChange={(v) => onChange({ superset: v === 'none' ? undefined : v })}
@@ -788,7 +788,8 @@ function SlotSheet({
               ]}
             />
             <p className="mt-1 text-[12.5px] text-muted">
-              Misma letra = se hacen seguidos, sin descanso entre ellos.
+              Los que llevan la misma letra se hacen seguidos; el descanso llega al cerrar la
+              vuelta.
             </p>
           </div>
 

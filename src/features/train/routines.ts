@@ -7,7 +7,7 @@
 import type { Program, WorkoutFull } from '@/data/rows'
 import { isDynamicWorkout } from '@/domain/training'
 import type { Exercise, LoggedSet, Muscle, ProgramDay } from '@/domain/types'
-import { slotFor, tidySupersets, topSets } from '@/features/session/model'
+import { slotFor, supersetOrder, tidySupersets, topSets } from '@/features/session/model'
 import { byText } from '@/lib/compare'
 import { jaccard } from './dayMatch'
 import { setsByWorkout } from './history'
@@ -221,7 +221,8 @@ function usualSlots(sessions: readonly Session[], lookup: Lookup) {
         ...(before?.superset ? { superset: `${workout.id}${before.superset}` } : {}),
       }
     })
-  const pairs = tidySupersets(slots)
+  const tidy = tidySupersets(slots)
+  const pairs = supersetOrder(tidy).map((i) => tidy[i]!)
   const letters = [...new Set(pairs.flatMap((s) => s.superset ?? []))]
   return pairs.map((s) =>
     s.superset ? { ...s, superset: 'ABCDEFGH'[letters.indexOf(s.superset)] ?? 'A' } : s,

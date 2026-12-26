@@ -3,13 +3,12 @@ import type { WorkoutFull } from '@/data/rows'
 import type { Exercise, LoggedSet, Slot } from '@/domain/types'
 import {
   buildBlock,
+  groupSlots,
   historyFor,
-  linkSuperset,
   nextBlock,
   nextInSuperset,
   nextSetIndex,
   quickFill,
-  tidySupersets,
   topSets,
 } from './model'
 import { mesoWeek } from './useStartWorkout'
@@ -501,12 +500,40 @@ describe('supersets', () => {
     expect(turn([3, 0, 3], 2)).toBeNull()
     expect(turn([0, 1, 0], 1)).toBeNull()
   })
-  it('links two exercises with a letter of their own, and none is left alone', () => {
-    const letters = (slots: Slot[]) => slots.map((s) => s.superset ?? '-').join('')
-    expect(letters(linkSuperset(plan(4), 0, 2))).toBe('A-A-')
-    expect(letters(linkSuperset(plan(4, { 0: 'A', 1: 'A' }), 2, 3))).toBe('AABB')
-    expect(letters(linkSuperset(plan(4, { 0: 'A', 1: 'A' }), 3, 1))).toBe('AA-A')
-    expect(letters(tidySupersets(plan(3, { 0: 'A', 1: 'B', 2: 'B' })))).toBe('-BB')
+  it('takes three in turn', () => {
+    const go = (done: number[], at: number) => {
+      const blocks = blocksOf(plan(3, { 0: 'A', 1: 'A', 2: 'A' }), done)
+      const t = nextInSuperset(blocks, blocks[at]!)
+      return t && [t.block.index, t.rest]
+    }
+    expect(go([1, 0, 0], 0)).toEqual([1, 0])
+    expect(go([1, 1, 0], 1)).toEqual([2, 0])
+    expect(go([1, 1, 1], 2)).toEqual([0, 120])
+    // One with fewer sets is left out of the last rounds.
+    expect(go([3, 2, 3], 0)).toEqual([1, 0])
+    expect(go([2, 3, 2], 0)).toEqual([2, 0])
+  })
+  describe('groupSlots', () => {
+    const grouped = (slots: Slot[], at: number, others: number[]) => {
+      const { plan: p, from } = groupSlots(slots, at, others)
+      return [p.map((s) => s.superset ?? '-').join(''), from.join('')]
+    }
+    it('puts them together where the first one is', () => {
+      expect(grouped(plan(5), 0, [3])).toEqual(['AA---', '03124'])
+      expect(grouped(plan(5), 1, [4, 3])).toEqual(['-AAA-', '01342'])
+      // The one being done joins another that was skipped before.
+      expect(grouped(plan(4), 3, [1])).toEqual(['-AA-', '0132'])
+    })
+    it('adds, takes out and undoes', () => {
+      const trio = plan(5, { 0: 'A', 1: 'A', 2: 'A' })
+      expect(grouped(trio, 0, [1, 2, 4])).toEqual(['AAAA-', '01243'])
+      expect(grouped(trio, 0, [2])).toEqual(['AA---', '02134'])
+      expect(grouped(trio, 1, [])).toEqual(['AA---', '02134'])
+      expect(grouped(plan(3, { 0: 'A', 1: 'A' }), 0, [])).toEqual(['---', '012'])
+    })
+    it('takes one from another superset and leaves nobody alone', () => {
+      expect(grouped(plan(4, { 0: 'A', 1: 'A' }), 2, [1])).toEqual(['-BB-', '0123'])
+    })
   })
   it('goes back to the exercise skipped once there is nothing after', () => {
     const at = (done: number[], from: number) => nextBlock(blocksOf(plan(3), done), from)?.index

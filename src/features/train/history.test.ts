@@ -43,6 +43,11 @@ describe('durations', () => {
       ]),
     ).toBe(17)
   })
+  it('counts one rest a round for exercises done back to back', () => {
+    const three = (superset?: string) =>
+      [60, 90, 60].map((restSec) => ({ sets: 4, restSec, ...(superset ? { superset } : {}) }))
+    expect(estimateMinutes(three()) - estimateMinutes(three('A'))).toBe(8)
+  })
   it('measures finished sessions only', () => {
     expect(
       workoutMinutes({ startedAt: '2026-10-07T10:00:00Z', endedAt: '2026-10-07T11:05:00Z' }),

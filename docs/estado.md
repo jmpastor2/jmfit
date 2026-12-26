@@ -241,8 +241,10 @@ Forja 1.0 sustituye a JM Fit v3 (la app vieja queda en el historial de git; su e
     como `straight` y manda. Al guardar las rutinas como programa, la pirámide queda escrita.
   - **Salto real de cada máquina** (`stepOf`): medio salto si se ha movido un peso entre dos (27,5 en una de 5); el doble
     en una polea que con 4 pesos o más solo ha ido de 5 en 5.
-  - **Superserie desde la sesión** (menú del ejercicio): `linkSuperset`, `tidySupersets`. El turno va en círculo y el
-    descanso, el mayor de los dos, llega al cerrar la vuelta (`nextInSuperset`). Las rutinas propias la recuerdan.
+  - **Superseries y triseries desde la sesión** (menú del ejercicio, `SupersetSheet`): se marcan varios a la vez, o se une
+    uno que aún no está. `groupSlots` los pone juntos en el plan y dice de dónde venía cada uno para mover sus series. El
+    turno va en círculo y el descanso, el mayor del grupo, llega al cerrar la vuelta (`nextInSuperset`); `RoundStrip`
+    enseña por dónde va. Las rutinas propias las recuerdan y la duración cuenta un descanso por vuelta.
   - Al acabar el último ejercicio se vuelve al que se saltó sin ninguna serie (`nextBlock`).
   - Catálogo: vídeo para 13 ejercicios que no tenían (los tres de máquina que más usa, entre ellos), tres máquinas nuevas y
     «Lu raise» fuera por duplicado. Vídeos comprobados por título, autor y miniatura, no vistos enteros.

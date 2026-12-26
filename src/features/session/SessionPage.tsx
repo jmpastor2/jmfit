@@ -21,7 +21,7 @@ import { DynamicBlock } from '@/features/dynamic/DynamicBlock'
 import { ExercisePicker } from '@/features/exercise/ExercisePicker'
 import { useExerciseLookup } from '@/features/exercise/lookup'
 import { useReadiness } from '@/features/today/useReadiness'
-import { buzz } from '@/lib/sound'
+import { buzz, speak } from '@/lib/sound'
 import { useNow } from '@/lib/useNow'
 import { useWakeLock } from '@/lib/wakeLock'
 import type { SetValues } from './ActiveSet'
@@ -32,8 +32,8 @@ import {
   blockDone,
   buildBlock,
   historyFor,
+  groupSlots,
   isMini,
-  linkSuperset,
   newId,
   nextBlock,
   nextInSuperset,
@@ -49,6 +49,7 @@ import {
 } from './model'
 import { RecordBurst, type Burst } from './RecordBurst'
 import { RestPanel } from './RestPanel'
+import { spoken } from './restSound'
 import { fmtClock, restTimer, type RestState } from './restTimer'
 import { saveDraft, saveFocus, savedFocus } from './sessionUi'
 import { upcoming } from './setText'
@@ -209,9 +210,9 @@ function Session({ workout }: { workout: WorkoutFull }) {
     revealActiveSet(revealed.current ? 'smooth' : 'instant')
     revealed.current = true
   }, [activeKey])
-  const [picker, setPicker] = useState<{ mode: 'add' } | { mode: 'swap'; index: number } | null>(
-    null,
-  )
+  const [picker, setPicker] = useState<
+    { mode: 'add' } | { mode: 'swap' | 'join'; index: number } | null
+  >(null)
   const [finishing, setFinishing] = useState(false)
   // The set just logged (and whether it broke a record): its row flashes once.
   const [fresh, setFresh] = useState<{ id: string; pr: boolean } | null>(null)
@@ -256,6 +257,8 @@ function Session({ workout }: { workout: WorkoutFull }) {
       )
     else restTimer.stop()
     if (next && next.index !== block.index) setFocus(next.index)
+    // No rest before this one: it is said now, with the hands already on the next machine.
+    if (turn && !rest) sayNext(turn.block)
     holdActiveSet()
     queued(saveSets([set]))
   }
@@ -285,16 +288,23 @@ function Session({ workout }: { workout: WorkoutFull }) {
     queued(saveWorkout({ ...workout, plan }))
   }
 
-  const link = (index: number, other: number | null) => {
-    const plan =
-      other == null
-        ? workout.plan.map((s, i) => {
-            if (i !== index) return s
-            const { superset: _left, ...rest } = s
-            return rest
-          })
-        : linkSuperset(workout.plan, index, other)
-    queued(saveWorkout({ ...workout, plan: tidySupersets(plan) }))
+  /** One exercise back to back with those others; `plan` when one of them is new. */
+  const group = (index: number, others: readonly number[], plan = workout.plan) => {
+    const { plan: next, from } = groupSlots(plan, index, others)
+    const to = from.indexOf(index)
+    const card = document.querySelector(`[data-card="${index}"]`)
+    if (card) anchor.current = { index: to, top: card.getBoundingClientRect().top }
+    setFocusState(to)
+    saveFocus(workout.id, to)
+    // Out of a superset, one that had no rest of its own takes the usual one.
+    const rested = next.map((s) =>
+      s.superset || s.restSec ? s : { ...s, restSec: lookup(s.exerciseId).restSec },
+    )
+    const moved = logged
+      .map((s) => ({ ...s, exerciseIndex: from.indexOf(s.exerciseIndex) }))
+      .filter((s, i) => s.exerciseIndex !== logged[i]!.exerciseIndex)
+    queued(saveWorkout({ ...workout, plan: rested }))
+    if (moved.length) queued(saveSets(moved))
   }
 
   const setWarmup = (index: number, warmup: boolean) => {
@@ -472,11 +482,16 @@ function Session({ workout }: { workout: WorkoutFull }) {
                 onRemove={() => removeExercise(b.index)}
                 onTechnique={(t) => setTechnique(b.index, t)}
                 onWarmup={(on) => setWarmup(b.index, on)}
-                partners={supersetOf(blocks, b.slot).filter((o) => o.index !== b.index)}
-                linkable={blocks.filter(
-                  (o) => o.index !== b.index && !o.slot.dynamic && !blockDone(o),
+                group={supersetOf(blocks, b.slot)}
+                joinable={blocks.filter(
+                  (o) =>
+                    o.index !== b.index &&
+                    !o.slot.dynamic &&
+                    (!blockDone(o) || (o.slot.superset && o.slot.superset === b.slot.superset)),
                 )}
-                onLink={(other) => link(b.index, other)}
+                onGroup={(others) => group(b.index, others)}
+                onGroupNew={() => setPicker({ mode: 'join', index: b.index })}
+                onGo={(index) => setFocus(index)}
                 onEndMinis={() => endMinis(b)}
                 onEditSet={async (set) => queued(saveSets([set]))}
                 quick={quickFill(b, workout.id, logged, renderNow)}
@@ -523,12 +538,26 @@ function Session({ workout }: { workout: WorkoutFull }) {
       <ExercisePicker
         open={picker !== null}
         onClose={() => setPicker(null)}
-        title={picker?.mode === 'swap' ? 'Cambiar ejercicio' : 'Añadir ejercicio'}
+        title={
+          picker?.mode === 'swap'
+            ? 'Cambiar ejercicio'
+            : picker?.mode === 'join'
+              ? 'Unir otro ejercicio'
+              : 'Añadir ejercicio'
+        }
         {...(picker?.mode === 'swap' ? { suggestFor: blocks[picker.index]?.exercise } : {})}
         exclude={inSession}
         onPick={(e) => {
           if (picker?.mode === 'swap') void swapExercise(picker.index, e)
-          else void addExercise(e)
+          else if (picker?.mode === 'join') {
+            const { index } = picker
+            const others = supersetOf(blocks, workout.plan[index]!).map((b) => b.index)
+            group(
+              index,
+              [...others.filter((o) => o !== index), workout.plan.length],
+              [...workout.plan, slotFor(e)],
+            )
+          } else void addExercise(e)
         }}
       />
       <FinishSheet
@@ -556,6 +585,12 @@ function comingUp(b: ExerciseBlock): NonNullable<RestState['next']> | undefined 
   const { kind } = row.target
   const n = b.rows.filter((r) => r.target.kind === kind).indexOf(row) + 1
   return upcoming(row.target, n, b.exercise.timed)
+}
+
+/** The next exercise of the round, read out when the voice is on. */
+function sayNext(b: ExerciseBlock) {
+  const next = comingUp(b)
+  if (next) speak(`${b.exercise.name}. ${spoken(next.target)}`)
 }
 
 function prBurst(pr: PersonalRecord): Omit<Burst, 'exercise'> {

@@ -83,8 +83,25 @@ export function prescription(slot: Pick<Slot, 'sets' | 'repMin' | 'repMax'>): st
 export const SET_SECONDS = 40
 
 /** Estimated minutes of a list of slots: every set takes ~40 s plus its rest. */
-export function estimateMinutes(slots: readonly Pick<Slot, 'sets' | 'restSec'>[]): number {
-  const sec = slots.reduce((t, s) => t + s.sets * (SET_SECONDS + s.restSec), 0)
+export function estimateMinutes(
+  slots: readonly Pick<Slot, 'sets' | 'restSec' | 'superset'>[],
+): number {
+  // Back to back there is one rest a round, not one a set.
+  const rounds = new Map<string, { sets: number; restSec: number }>()
+  let sec = 0
+  for (const { sets, restSec, superset } of slots) {
+    sec += sets * SET_SECONDS
+    if (!superset) {
+      sec += sets * restSec
+      continue
+    }
+    const r = rounds.get(superset) ?? { sets: 0, restSec: 0 }
+    rounds.set(superset, {
+      sets: Math.max(r.sets, sets),
+      restSec: Math.max(r.restSec, restSec),
+    })
+  }
+  for (const r of rounds.values()) sec += r.sets * r.restSec
   return Math.round(sec / 60)
 }
 
@@ -123,8 +140,10 @@ export function extraMinutes(
 
 type RestLookup = (id: string) => Pick<Exercise, 'restSec'>
 
-const usualMinutes = (slots: readonly Pick<Slot, 'exerciseId' | 'sets'>[], lookup: RestLookup) =>
-  estimateMinutes(slots.map((s) => ({ sets: s.sets, restSec: lookup(s.exerciseId).restSec })))
+const usualMinutes = (
+  slots: readonly Pick<Slot, 'exerciseId' | 'sets' | 'superset'>[],
+  lookup: RestLookup,
+) => estimateMinutes(slots.map((s) => ({ ...s, restSec: lookup(s.exerciseId).restSec })))
 
 /** How long those slots will take this person; by the plan's rests until there is a pace. */
 export const minutesAtPace = (
